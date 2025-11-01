@@ -1,5 +1,7 @@
 # winnow
 
+**winnow:** _verb_ — to separate the good from the chaff
+
 Fast Linux photo viewer for culling. Compare multiple photos
 side-by-side with synchronized zoom and pan. Rate, filter, and quickly
 separate keepers from rejects.
