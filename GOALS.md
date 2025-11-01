@@ -2,11 +2,14 @@
 
 ## Project Vision
 
-winnow is a fast, focused Linux photo viewer for culling JPEG photos. It enables photographers to quickly separate keepers from rejects through efficient multi-photo comparison with synchronized viewing controls.
+winnow is a fast, focused Linux photo viewer for culling JPEG photos. It
+enables photographers to quickly separate keepers from rejects through
+efficient multi-photo comparison with synchronized viewing controls.
 
 ## Goals
 
 ### Performance (Top Priority)
+
 - Instant photo switching and navigation
 - Smooth, responsive zoom and pan operations
 - Handle a few hundred photos per directory efficiently
@@ -14,6 +17,7 @@ winnow is a fast, focused Linux photo viewer for culling JPEG photos. It enables
 - Fast startup time
 
 ### Core Functionality
+
 - View and navigate JPEG photos in a directory
 - Multi-photo side-by-side comparison with flexible grid layout
 - Synchronized zoom and pan across all visible photos
@@ -22,18 +26,21 @@ winnow is a fast, focused Linux photo viewer for culling JPEG photos. It enables
 - Simple, efficient workflow for batch culling
 
 ### User Experience
+
 - Ephemeral state (in-memory only, no session persistence)
 - Clear visual indication of keeper/delete status
 - Minimal UI complexity
 - Interaction model TBD (keyboard-driven likely primary)
 
 ### Platform
+
 - Linux only
 - Native performance and integration
 
 ## Non-Goals
 
 ### Out of Scope
+
 - Persistent state or session management
 - RAW file support (JPEG only for now)
 - Photo editing capabilities
@@ -59,6 +66,7 @@ winnow is a fast, focused Linux photo viewer for culling JPEG photos. It enables
 ## Success Criteria
 
 winnow succeeds if:
+
 1. Photo navigation and switching feels instant
 2. Comparing multiple photos side-by-side is fluid and intuitive
 3. The culling workflow is faster than existing alternatives
