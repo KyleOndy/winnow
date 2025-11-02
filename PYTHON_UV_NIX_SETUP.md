@@ -1,8 +1,17 @@
-# Python + uv + Nix Flakes Setup for Winnow
+# Python + uv + Nix Flakes Setup Reference
+
+> **Note:** This is a **general reference document** for Python+uv+Nix projects.
+> For winnow-specific setup instructions, see [SETUP.md](SETUP.md).
+>
+> This document was created during winnow's architecture phase as comprehensive
+> reference material. It contains patterns and examples that may not all apply
+> to winnow's simplified, ephemeral-state architecture.
 
 ## Overview
 
-This document outlines a modern, reproducible development setup for a Python GUI application using:
+This document outlines a modern, reproducible development setup for a Python
+GUI application using:
+
 - **Python + PySide6** for the GUI application
 - **uv** for fast Python dependency management
 - **Nix flakes** for reproducible system-level dependencies
@@ -12,13 +21,15 @@ This document outlines a modern, reproducible development setup for a Python GUI
 ## Philosophy
 
 The setup follows a clear separation of concerns:
-- **Nix** provides: Python interpreter, system libraries (Qt, image codecs), development tools
+
+- **Nix** provides: Python interpreter, system libraries (Qt, image codecs),
+  development tools
 - **uv** provides: Python package management, virtual environments, dependency locking
 - **pre-commit** provides: Automated code quality checks
 
 ## Project Structure
 
-```
+```text
 winnow/
 ├── flake.nix                 # Nix development environment and package
 ├── flake.lock                # Nix dependency lock
@@ -55,7 +66,7 @@ winnow/
 
 ### 1. uv vs Nix for Python Dependencies
 
-**Decision: Use both, with clear roles**
+#### Decision: Use both, with clear roles
 
 - **uv manages pure Python packages** (installed in .venv)
   - Fast dependency resolution
@@ -69,20 +80,23 @@ winnow/
   - Development tools (ruff, pytest)
 
 **Why not just Nix?**
+
 - uv is significantly faster for Python dependency resolution
 - Better compatibility with standard Python workflows
 - Easier onboarding for Python developers unfamiliar with Nix
 
 **Why not just uv?**
+
 - System libraries (Qt, image codecs) need to be exact versions
 - Reproducibility across machines and time
 - Integration with your existing Nix ecosystem
 
 ### 2. Src Layout vs Flat Layout
 
-**Decision: Use src/ layout**
+#### Decision: Use src/ layout
 
 Benefits:
+
 - Prevents accidentally importing from working directory during development
 - Clearer separation between source and tests
 - Forces proper package installation
@@ -90,7 +104,7 @@ Benefits:
 
 ### 3. Development Shell vs Nix Package
 
-**Decision: Provide both**
+#### Decision: Provide both
 
 - `nix develop` → Development shell with all tools
 - `nix build` → Builds installable package
@@ -116,6 +130,7 @@ winnow = "winnow.app:main"
 ```
 
 Benefits:
+
 - Can run as `python -m winnow` during development
 - Can run as `winnow` after installation
 - Standard Python packaging practice
@@ -511,6 +526,7 @@ uv run mypy src/
 ### Adding Dependencies
 
 **Python dependencies:**
+
 ```bash
 # Add runtime dependency
 uv add package-name
@@ -523,6 +539,7 @@ uv add --dev pytest-mock
 
 **System dependencies:**
 Edit `flake.nix` and add to `systemDeps`, then:
+
 ```bash
 # Reload the environment
 direnv reload
@@ -534,6 +551,7 @@ nix develop
 ### Testing Strategy
 
 **Unit tests** - Fast, isolated, test business logic
+
 ```python
 # tests/test_core/test_scanner.py
 def test_scanner_finds_images(tmp_path):
@@ -550,6 +568,7 @@ def test_scanner_finds_images(tmp_path):
 ```
 
 **Integration tests** - Test component interaction
+
 ```python
 # tests/test_core/test_thumbnailer.py
 def test_thumbnailer_generates_cache(tmp_path):
@@ -561,6 +580,7 @@ def test_thumbnailer_generates_cache(tmp_path):
 ```
 
 **GUI tests** - Use pytest-qt for Qt testing
+
 ```python
 # tests/test_ui/test_main_window.py
 def test_main_window_opens(qtbot):
@@ -892,6 +912,7 @@ jobs:
 **Error:** `qt.qpa.plugin: Could not load the Qt platform plugin "xcb"`
 
 **Solution:** Ensure system libraries are in LD_LIBRARY_PATH:
+
 ```bash
 # Already handled in flake.nix shellHook, but if needed manually:
 export LD_LIBRARY_PATH=${pkgs.lib.makeLibraryPath systemDeps}
@@ -902,6 +923,7 @@ export LD_LIBRARY_PATH=${pkgs.lib.makeLibraryPath systemDeps}
 **Error:** `uv: command not found` inside nix shell
 
 **Solution:** Make sure uv is in devTools in flake.nix and reload:
+
 ```bash
 direnv reload
 ```
@@ -911,6 +933,7 @@ direnv reload
 **Error:** `ImportError: libQt6Core.so.6: cannot open shared object file`
 
 **Solution:** Qt6 needs to be in the Nix environment:
+
 ```nix
 # In flake.nix systemDeps
 qt6.full  # or qt6.qtbase for minimal
@@ -928,4 +951,7 @@ This setup provides:
 ✅ **Easy distribution** via Nix packages
 ✅ **Standard Python tooling** compatibility
 
-The key insight is leveraging both uv and Nix for their strengths rather than forcing one to do everything. This gives you the speed and ergonomics of modern Python tooling while maintaining the reproducibility and system-level dependency management that Nix excels at.
+The key insight is leveraging both uv and Nix for their strengths rather than
+forcing one to do everything. This gives you the speed and ergonomics of modern
+Python tooling while maintaining the reproducibility and system-level dependency
+management that Nix excels at.
