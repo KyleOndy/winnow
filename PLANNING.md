@@ -2,9 +2,12 @@
 
 ## Project Overview
 
-Winnow is a fast, focused Linux photo viewer for culling JPEG photos. The goal is to enable photographers to quickly separate keepers from rejects through efficient multi-photo comparison with synchronized viewing controls.
+Winnow is a fast, focused Linux photo viewer for culling JPEG photos. The goal
+is to enable photographers to quickly separate keepers from rejects through
+efficient multi-photo comparison with synchronized viewing controls.
 
 **Key Architectural Principles:**
+
 - Ephemeral state - nothing persists between sessions
 - Progressive loading - show UI fast, load content in background
 - Performance focused - smooth zoom/pan, responsive selection changes
@@ -12,20 +15,23 @@ Winnow is a fast, focused Linux photo viewer for culling JPEG photos. The goal i
 
 ## Current Status
 
-**Phase: Architecture & Planning Complete**
+### Phase: Architecture & Planning Complete
 
 We have comprehensive documentation defining:
+
 - Project goals and workflow (GOALS.md)
 - Complete technical architecture (ARCHITECTURE.md)
 - Development environment setup (SETUP.md, PYTHON_UV_NIX_SETUP.md)
 
-**Next Phase: Implementation**
+### Next Phase: Implementation
 
-Ready to begin building the MVP following the implementation order defined in ARCHITECTURE.md.
+Ready to begin building the MVP following the implementation order defined in
+ARCHITECTURE.md.
 
 ## MVP Scope
 
 ### Core Features
+
 - View and navigate JPEG photos in a directory (200-300 photos typical)
 - Thumbnail strip at bottom with adjustable zoom and filtering
 - Multi-photo comparison (2-5 photos) with dynamic grid layout
@@ -35,6 +41,7 @@ Ready to begin building the MVP following the implementation order defined in AR
 - Two-phase deletion: mark in-app, confirm and delete on app closure
 
 ### Performance Targets
+
 - Initial load (first thumbnails visible): <500ms
 - Selection change (thumbnail → main view): <100ms
 - Zoom/pan in comparison mode: 60fps (16ms per frame)
@@ -42,6 +49,7 @@ Ready to begin building the MVP following the implementation order defined in AR
 - Thumbnail zoom change: <2s (regenerate all visible)
 
 ### Technical Stack
+
 - **Python 3.11+** with **PySide6** for GUI
 - **uv** for Python dependency management
 - **Nix flakes** for reproducible system dependencies
@@ -51,12 +59,16 @@ Ready to begin building the MVP following the implementation order defined in AR
 
 ## Implementation Order
 
-The implementation follows a bottom-up approach, building foundation first and adding complexity incrementally.
+The implementation follows a bottom-up approach, building foundation first and
+adding complexity incrementally.
 
 ### Phase 1: Core Logic (No UI)
-**Goal:** Establish core business logic and data management without UI complexity.
+
+**Goal:** Establish core business logic and data management without UI
+complexity.
 
 **Components to Build:**
+
 1. **Scanner** (`core/scanner.py`) - Find JPEG files in a directory
    - Non-recursive directory scanning
    - Filter by JPEG extensions (.jpg, .jpeg, .JPG, .JPEG)
@@ -81,20 +93,25 @@ The implementation follows a bottom-up approach, building foundation first and a
    - Fast generation (~20ms per image)
 
 **Testing:**
+
 - Unit tests for Scanner: finding images, filtering, sorting
 - Unit tests for Session: status management, filtering logic
 - Unit tests for Thumbnailer: generation, size handling, error cases
 
 **Completion Criteria:**
+
 - Can scan directory and find JPEGs
 - Can track photo status in memory
 - Can generate thumbnails efficiently
 - All unit tests passing
 
 ### Phase 2: Basic UI Shell
-**Goal:** Create the main window structure and display thumbnails without advanced features.
+
+**Goal:** Create the main window structure and display thumbnails without
+advanced features.
 
 **Components to Build:**
+
 1. **Main Window** (`ui/main_window.py`) - Application container
    - QMainWindow with vertical layout
    - Initialize session from directory path
@@ -126,12 +143,14 @@ The implementation follows a bottom-up approach, building foundation first and a
    - Grid layout for future multi-image display
 
 **Testing:**
+
 - UI tests: window opens, thumbnails display
 - UI tests: selection changes (single, multi)
 - UI tests: filter buttons toggle correctly
 - Integration: session state updates on selection
 
 **Completion Criteria:**
+
 - Window opens with two-area layout
 - Thumbnails display in bottom strip
 - Can select thumbnails (single and multi)
@@ -139,9 +158,12 @@ The implementation follows a bottom-up approach, building foundation first and a
 - Filter buttons toggle (no filtering logic yet)
 
 ### Phase 3: Single Image Viewing
-**Goal:** Display full-resolution images when one photo is selected, with zoom and pan.
+
+**Goal:** Display full-resolution images when one photo is selected, with zoom
+and pan.
 
 **Components to Build:**
+
 1. **Image Widget** (`ui/image_widget.py`) - Zoomable/pannable image
    - Load full-resolution image with QPixmap
    - Display in QLabel with proper scaling
@@ -165,6 +187,7 @@ The implementation follows a bottom-up approach, building foundation first and a
    - Clear previous widgets on selection change
 
 **Testing:**
+
 - UI tests: single image displays when selected
 - UI tests: zoom in/out with mouse wheel
 - UI tests: pan with click and drag
@@ -172,6 +195,7 @@ The implementation follows a bottom-up approach, building foundation first and a
 - Integration: status changes update session and thumbnail borders
 
 **Completion Criteria:**
+
 - Single image view displays full-resolution photo
 - Zoom and pan work smoothly (60fps)
 - Can mark as keeper/delete via overlay
@@ -179,9 +203,11 @@ The implementation follows a bottom-up approach, building foundation first and a
 - Empty state shows when nothing selected
 
 ### Phase 4: Comparison Mode
+
 **Goal:** Display multiple photos side-by-side with synchronized zoom and pan.
 
 **Components to Build:**
+
 1. **Grid Layout Algorithm** (`ui/viewing_area.py`) - Calculate photo positions
    - 2 photos: 1x2 (side by side)
    - 3 photos: 1x3 (horizontal row)
@@ -210,6 +236,7 @@ The implementation follows a bottom-up approach, building foundation first and a
    - Register all widgets with SynchronizedViewController
 
 **Testing:**
+
 - UI tests: 2-5 photos display in grid
 - UI tests: zooming one photo zooms all
 - UI tests: panning one photo pans all
@@ -217,6 +244,7 @@ The implementation follows a bottom-up approach, building foundation first and a
 - Integration: grid layout correct for different counts
 
 **Completion Criteria:**
+
 - Can select 2-5 photos and see comparison grid
 - Zoom synchronized across all photos
 - Pan synchronized across all photos
@@ -224,9 +252,11 @@ The implementation follows a bottom-up approach, building foundation first and a
 - Grid layout adapts to photo count
 
 ### Phase 5: Filtering and State Management
+
 **Goal:** Complete the keeper/delete workflow with filtering and deletion.
 
 **Components to Build:**
+
 1. **Filter Controls** (`ui/thumbnail_strip.py`) - Wire up filter buttons
    - Connect button toggles to session state
    - Update session.show_unmarked/keepers/deletes
@@ -249,6 +279,7 @@ The implementation follows a bottom-up approach, building foundation first and a
    - Error handling: print failures, continue with rest
 
 **Testing:**
+
 - UI tests: filter buttons hide/show thumbnails
 - UI tests: marked photos hide when filter toggled
 - UI tests: close event shows confirmation if deletes marked
@@ -256,6 +287,7 @@ The implementation follows a bottom-up approach, building foundation first and a
 - Edge cases: filter with no matches, delete failures
 
 **Completion Criteria:**
+
 - Filter buttons show/hide thumbnails by status
 - Can mark photos as keeper/delete in comparison mode
 - Filter state persists during session
@@ -264,10 +296,13 @@ The implementation follows a bottom-up approach, building foundation first and a
 - Clean exit on cancel
 
 ### Phase 6: Progressive Loading
+
 **Goal:** Make the app feel fast by loading thumbnails progressively.
 
 **Components to Build:**
-1. **Progressive Thumbnail Loading** (`ui/thumbnail_strip.py`) - Background loading
+
+1. **Progressive Thumbnail Loading** (`ui/thumbnail_strip.py`) - Background
+   loading
    - start_loading() method called from MainWindow
    - Load first 50 thumbnails immediately (placeholders show filenames)
    - Use QTimer to load remaining in batches of 10
@@ -281,21 +316,25 @@ The implementation follows a bottom-up approach, building foundation first and a
    - No spinner needed (fast enough)
 
 **Testing:**
+
 - Performance tests: first thumbnails visible < 500ms
 - Performance tests: all 200 thumbnails loaded < 5s
 - UI tests: thumbnails populate progressively
 - Verify: UI remains responsive during loading
 
 **Completion Criteria:**
+
 - First thumbnails visible under 500ms
 - Can interact with UI while thumbnails load
 - All thumbnails eventually load in background
 - Smooth user experience (no freezing)
 
 ### Phase 7: Thumbnail Zoom
+
 **Goal:** Allow user to adjust thumbnail size for better viewing.
 
 **Components to Build:**
+
 1. **Zoom Slider** (`ui/thumbnail_strip.py`) - Size control
    - QSlider (horizontal, range 100-400, default 150)
    - Connect valueChanged to on_zoom_changed()
@@ -309,21 +348,25 @@ The implementation follows a bottom-up approach, building foundation first and a
    - ~2 seconds for 200 thumbnails (acceptable)
 
 **Testing:**
+
 - UI tests: slider changes thumbnail size
 - Performance tests: regeneration under 2s for 200 thumbnails
 - UI tests: thumbnails maintain aspect ratio
 - Edge cases: zoom at min/max values
 
 **Completion Criteria:**
+
 - Zoom slider adjusts thumbnail size (100-400px)
 - Thumbnails regenerate at new size smoothly
 - Performance meets target (<2s for 200 photos)
 - Aspect ratios preserved
 
 ### Phase 8: Polish and Testing
+
 **Goal:** Ensure quality, fix bugs, optimize performance.
 
 **Tasks:**
+
 1. **Visual Polish**
    - Verify color scheme (status colors, selection highlights)
    - Ensure consistent spacing and margins
@@ -356,6 +399,7 @@ The implementation follows a bottom-up approach, building foundation first and a
    - Check type hints on public interfaces
 
 **Completion Criteria:**
+
 - All performance targets met
 - No crashes on edge cases
 - Clean linter output
@@ -367,13 +411,15 @@ The implementation follows a bottom-up approach, building foundation first and a
 Before implementation begins, ensure development environment is ready:
 
 1. **Repository Structure**
-   - Create required directories: src/winnow/core, src/winnow/ui, tests/test_core, tests/test_ui
-   - Set up __init__.py files in all packages
+   - Create required directories: src/winnow/core, src/winnow/ui,
+     tests/test_core, tests/test_ui
+   - Set up **init**.py files in all packages
    - Create app.py with main() entry point
-   - Create __main__.py to enable `python -m winnow`
+   - Create **main**.py to enable `python -m winnow`
 
 2. **Development Tools**
-   - Verify flake.nix provides: Python 3.11, PySide6, Qt6, libjpeg-turbo, ruff, pytest
+   - Verify flake.nix provides: Python 3.11, PySide6, Qt6, libjpeg-turbo,
+     ruff, pytest
    - Set up .envrc for direnv integration
    - Configure pyproject.toml with dependencies and tool settings
    - Test `direnv allow` activates environment correctly
@@ -433,6 +479,7 @@ The MVP is complete when:
 After MVP is complete and validated:
 
 **Phase 2 Potential Features:**
+
 - Keyboard shortcuts for power users
 - RAW file support (read-only via libraw)
 - Rating system (1-5 stars)
@@ -440,6 +487,7 @@ After MVP is complete and validated:
 - PNG/WebP support
 
 **Phase 3 Potential Features:**
+
 - EXIF data display
 - Sort options (date, filename, size)
 - Batch operations (mark all visible)
@@ -449,19 +497,30 @@ After MVP is complete and validated:
 ## Risk Mitigation
 
 **Performance Risks:**
-- If thumbnail generation is slow: Consider using Qt's built-in JPEG decoder instead of Pillow
-- If zoom/pan is choppy: Profile and optimize QPixmap scaling, consider caching scaled versions
-- If memory usage is high: Implement LRU cache for full-res images (currently loads all selected)
+
+- If thumbnail generation is slow: Consider using Qt's built-in JPEG decoder
+  instead of Pillow
+- If zoom/pan is choppy: Profile and optimize QPixmap scaling, consider
+  caching scaled versions
+- If memory usage is high: Implement LRU cache for full-res images (currently
+  loads all selected)
 
 **UI Complexity Risks:**
-- If grid layout is complex: Start with simple fixed layouts, add dynamic calculation later
-- If synchronization is buggy: Thoroughly test signal emission and blocking logic
-- If filter performance is poor: Consider incremental updates instead of full rebuild
+
+- If grid layout is complex: Start with simple fixed layouts, add dynamic
+  calculation later
+- If synchronization is buggy: Thoroughly test signal emission and blocking
+  logic
+- If filter performance is poor: Consider incremental updates instead of full
+  rebuild
 
 **Testing Challenges:**
-- UI testing can be brittle: Focus on business logic tests, use pytest-qt sparingly
+
+- UI testing can be brittle: Focus on business logic tests, use pytest-qt
+  sparingly
 - Image fixture size: Use small test images to keep test suite fast
-- Platform-specific issues: Test on actual Linux desktop environment, not just headless
+- Platform-specific issues: Test on actual Linux desktop environment, not
+  just headless
 
 ## Getting Started
 
@@ -474,4 +533,6 @@ To begin implementation:
 5. Implement task following the plan
 6. Run `/task:done` to commit and move to next task
 
-Each phase should result in working, tested code before moving to the next phase. The implementation order is designed to build complexity incrementally while maintaining a working application at each step.
+Each phase should result in working, tested code before moving to the next
+phase. The implementation order is designed to build complexity incrementally
+while maintaining a working application at each step.

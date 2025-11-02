@@ -124,7 +124,7 @@ src/winnow/
 
 ### 2. System Dependencies in flake.nix (lines 142-157)
 
-**Current: Too many image formats**
+#### Current: Too many image formats
 
 ```nix
 systemDeps = with pkgs; [
@@ -143,7 +143,7 @@ systemDeps = with pkgs; [
 ];
 ```
 
-**Simplify to:**
+#### Simplify to:
 
 ```nix
 systemDeps = with pkgs; [
@@ -157,7 +157,7 @@ systemDeps = with pkgs; [
 
 ### 3. pyproject.toml Dependencies (lines 270-283)
 
-**Current: Development dependencies mixed with optional**
+#### Current: Development dependencies mixed with optional
 
 ```toml
 [project.optional-dependencies]
@@ -170,8 +170,9 @@ dev = [
 ]
 ```
 
-**Simplify:** Remove pre-commit from Python deps (it's in Nix), split testing
-from dev tools:
+#### Simplify
+
+Remove pre-commit from Python deps (it's in Nix), split testing from dev tools:
 
 ```toml
 [project.optional-dependencies]
@@ -307,43 +308,43 @@ Now that architecture is clear, recommended implementation order:
 
 ### Week 2: Basic UI
 
-5. `main_window.py` - Skeleton window with two areas
-6. `thumbnail_strip.py` - Display thumbnails (static list first)
-7. Connect selection to print selected paths
+1. `main_window.py` - Skeleton window with two areas
+2. `thumbnail_strip.py` - Display thumbnails (static list first)
+3. Connect selection to print selected paths
 
 **Acceptance:** Can see thumbnails, select them, see selection
 
 ### Week 3: Single Image View
 
-8. `viewing_area.py` - Show/hide based on selection
-9. `image_widget.py` - Display one full-res image
-10. Add zoom/pan to single image
+1. `viewing_area.py` - Show/hide based on selection
+2. `image_widget.py` - Display one full-res image
+3. Add zoom/pan to single image
 
 **Acceptance:** Can select one photo and view/zoom/pan it
 
 ### Week 4: Comparison Mode
 
-11. Multi-image layout in `viewing_area.py`
-12. Grid layout algorithm
-13. Synchronized zoom/pan controller
+1. Multi-image layout in `viewing_area.py`
+2. Grid layout algorithm
+3. Synchronized zoom/pan controller
 
 **Acceptance:** Can compare 2-5 photos with synchronized viewing
 
 ### Week 5: Status Management
 
-14. Status overlay in `image_widget.py`
-15. Keeper/delete marking
-16. Filter controls in thumbnail strip
-17. Deletion on exit
+1. Status overlay in `image_widget.py`
+2. Keeper/delete marking
+3. Filter controls in thumbnail strip
+4. Deletion on exit
 
 **Acceptance:** Can mark photos, filter view, delete on exit
 
 ### Week 6: Polish and Performance
 
-18. Progressive thumbnail loading
-19. Thumbnail zoom slider
-20. Visual polish (colors, borders, layout)
-21. Performance testing and optimization
+1. Progressive thumbnail loading
+2. Thumbnail zoom slider
+3. Visual polish (colors, borders, layout)
+4. Performance testing and optimization
 
 **Acceptance:** App feels fast, looks professional
 
