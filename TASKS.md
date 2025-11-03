@@ -1,10 +1,5 @@
 # Tasks
 
-## Create __main__.py for module execution
-
-Add __main__.py to enable running the application via `python -m winnow`. This
-provides a convenient execution method during development.
-
 ## Configure pyproject.toml
 
 Set up pyproject.toml with project metadata, dependencies (PySide6, Pillow),
