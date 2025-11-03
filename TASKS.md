@@ -1,11 +1,5 @@
 # Tasks
 
-## Implement thumbnail selection handling
-
-Add click handling to ThumbnailStrip for single select (normal click) and
-multi-select (Ctrl+click), updating session.selected and emitting
-selection_changed signal. This enables basic photo selection.
-
 ## Implement ViewingArea empty state
 
 Update ui/viewing_area.py to add grid layout and initial empty state message

@@ -7,7 +7,7 @@ Currently a placeholder, will be extended to show scrollable thumbnails with sel
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QPixmap
+from PySide6.QtGui import QMouseEvent, QPixmap
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -35,17 +35,21 @@ class ThumbnailWidget(QLabel):
     The border updates when update_appearance() is called after session state changes.
     """
 
-    def __init__(self, pixmap: QPixmap, path: Path, session: Session) -> None:
+    def __init__(
+        self, pixmap: QPixmap, path: Path, session: Session, strip: "ThumbnailStrip"
+    ) -> None:
         """Initialize the ThumbnailWidget.
 
         Args:
             pixmap: The thumbnail QPixmap to display.
             path: Path to the image file this thumbnail represents.
             session: Session object containing status and selection state.
+            strip: Parent ThumbnailStrip for handling click events.
         """
         super().__init__()
         self.path = path
         self.session = session
+        self.strip = strip
 
         # Display the thumbnail
         self.setPixmap(pixmap)
@@ -55,6 +59,24 @@ class ThumbnailWidget(QLabel):
 
         # Apply initial border styling
         self.update_appearance()
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        """Handle mouse click events for thumbnail selection.
+
+        Single click (no modifiers): Select only this thumbnail
+        Ctrl+click: Toggle this thumbnail in multi-selection
+
+        Args:
+            event: The mouse event containing click information.
+        """
+        # Check if Ctrl key is pressed
+        ctrl_pressed = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+
+        # Delegate selection handling to parent strip
+        self.strip.handle_thumbnail_click(self.path, ctrl_pressed)
+
+        # Call parent implementation
+        super().mousePressEvent(event)
 
     def update_appearance(self) -> None:
         """Update the widget's border based on current session state.
@@ -103,6 +125,7 @@ class ThumbnailStrip(QWidget):
 
         self.session = session
         self.thumbnailer = thumbnailer
+        self.thumbnail_widgets: list[ThumbnailWidget] = []
 
         # Set fixed height as specified in task requirements
         self.setFixedHeight(220)
@@ -119,6 +142,31 @@ class ThumbnailStrip(QWidget):
         # Create scrollable thumbnail container (~180px height)
         scroll_area = self._create_thumbnail_scroll_area()
         main_layout.addWidget(scroll_area)
+
+    def handle_thumbnail_click(self, path: Path, ctrl_pressed: bool) -> None:
+        """Handle thumbnail click for single or multi-selection.
+
+        Args:
+            path: Path to the clicked thumbnail image.
+            ctrl_pressed: True if Ctrl key was held during click.
+        """
+        if ctrl_pressed:
+            # Multi-select: toggle the clicked thumbnail
+            if path in self.session.selected:
+                self.session.selected.remove(path)
+            else:
+                self.session.selected.append(path)
+        else:
+            # Single select: replace selection with just this thumbnail
+            self.session.selected.clear()
+            self.session.selected.append(path)
+
+        # Update all thumbnail borders to reflect new selection state
+        for widget in self.thumbnail_widgets:
+            widget.update_appearance()
+
+        # Emit signal with current selection
+        self.selection_changed.emit(list(self.session.selected))
 
     def _create_control_bar(self) -> QWidget:
         """Create the control bar with filter buttons and zoom slider.
@@ -186,8 +234,11 @@ class ThumbnailStrip(QWidget):
             # Cache in session
             self.session.thumbnails[image_path] = pixmap
 
-            # Create thumbnail widget
-            thumbnail_widget = ThumbnailWidget(pixmap, image_path, self.session)
+            # Create thumbnail widget with strip reference
+            thumbnail_widget = ThumbnailWidget(pixmap, image_path, self.session, self)
+
+            # Track widget for selection updates
+            self.thumbnail_widgets.append(thumbnail_widget)
 
             # Add to layout
             container_layout.addWidget(thumbnail_widget)

@@ -1,5 +1,7 @@
 """Tests for the MainWindow widget."""
 
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QPushButton, QScrollArea, QSlider
 
 from winnow.ui.main_window import MainWindow
@@ -205,3 +207,244 @@ def test_thumbnail_strip_horizontal_scroll(qapp, tmp_path):
 
     # Vertical scrollbar should be disabled
     assert scroll_area.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+
+
+# Selection handling tests
+
+
+def test_thumbnail_click_single_selection(qapp, portrait_image, landscape_image):
+    """Test that clicking a thumbnail selects only that thumbnail."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 2
+
+    # Click first thumbnail
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Verify only first image is selected
+    assert len(window.session.selected) == 1
+    assert window.session.selected[0] == first_widget.path
+
+    # Verify first widget has blue selection border
+    assert "border: 3px solid #2196F3" in first_widget.styleSheet()
+
+
+def test_thumbnail_click_replaces_selection(qapp, portrait_image, landscape_image):
+    """Test that clicking different thumbnail replaces selection."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 2
+
+    # Click first thumbnail
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Click second thumbnail
+    second_widget = thumbnail_widgets[1]
+    second_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            second_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Verify only second image is selected
+    assert len(window.session.selected) == 1
+    assert window.session.selected[0] == second_widget.path
+
+    # Verify first widget no longer has selection border
+    assert "border: 3px solid #2196F3" not in first_widget.styleSheet()
+
+    # Verify second widget has selection border
+    assert "border: 3px solid #2196F3" in second_widget.styleSheet()
+
+
+def test_thumbnail_ctrl_click_multi_select(qapp, portrait_image, landscape_image):
+    """Test that Ctrl+click adds to selection."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 2
+
+    # Click first thumbnail
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Ctrl+click second thumbnail
+    second_widget = thumbnail_widgets[1]
+    second_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            second_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ControlModifier,
+        )
+    )
+
+    # Verify both images are selected
+    assert len(window.session.selected) == 2
+    assert first_widget.path in window.session.selected
+    assert second_widget.path in window.session.selected
+
+    # Verify both widgets have selection borders
+    assert "border: 3px solid #2196F3" in first_widget.styleSheet()
+    assert "border: 3px solid #2196F3" in second_widget.styleSheet()
+
+
+def test_thumbnail_ctrl_click_toggle_deselect(qapp, portrait_image, landscape_image):
+    """Test that Ctrl+click on selected thumbnail deselects it."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 2
+
+    # Click first thumbnail
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Ctrl+click second thumbnail to add to selection
+    second_widget = thumbnail_widgets[1]
+    second_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            second_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ControlModifier,
+        )
+    )
+
+    assert len(window.session.selected) == 2
+
+    # Ctrl+click second thumbnail again to deselect it
+    second_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            second_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ControlModifier,
+        )
+    )
+
+    # Verify only first image is selected
+    assert len(window.session.selected) == 1
+    assert window.session.selected[0] == first_widget.path
+
+    # Verify second widget no longer has selection border
+    assert "border: 3px solid #2196F3" not in second_widget.styleSheet()
+
+
+def test_thumbnail_selection_changed_signal(qapp, qtbot, portrait_image, landscape_image):
+    """Test that selection_changed signal is emitted with correct data."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 1
+
+    # Connect signal to capture emissions
+    with qtbot.waitSignal(window.thumbnail_strip.selection_changed) as blocker:
+        # Click first thumbnail
+        first_widget = thumbnail_widgets[0]
+        first_widget.mousePressEvent(
+            QMouseEvent(
+                QMouseEvent.Type.MouseButtonPress,
+                first_widget.rect().center(),
+                Qt.MouseButton.LeftButton,
+                Qt.MouseButton.LeftButton,
+                Qt.KeyboardModifier.NoModifier,
+            )
+        )
+
+    # Verify signal was emitted with correct selection
+    assert blocker.args[0] == [first_widget.path]
+
+
+def test_thumbnail_selection_updates_all_borders(qapp, portrait_image, landscape_image):
+    """Test that all thumbnail borders update after selection change."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 2
+
+    first_widget = thumbnail_widgets[0]
+    second_widget = thumbnail_widgets[1]
+
+    # Initially, no selection borders
+    assert "border: 3px solid #2196F3" not in first_widget.styleSheet()
+    assert "border: 3px solid #2196F3" not in second_widget.styleSheet()
+
+    # Click first thumbnail
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # First has selection, second doesn't
+    assert "border: 3px solid #2196F3" in first_widget.styleSheet()
+    assert "border: 3px solid #2196F3" not in second_widget.styleSheet()
+
+    # Click second thumbnail (replacing selection)
+    second_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            second_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # First no longer has selection, second does
+    assert "border: 3px solid #2196F3" not in first_widget.styleSheet()
+    assert "border: 3px solid #2196F3" in second_widget.styleSheet()
