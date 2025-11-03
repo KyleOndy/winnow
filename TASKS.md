@@ -1,12 +1,5 @@
 # Tasks
 
-## Create project directory structure
-
-Set up the initial directory structure for winnow with src/winnow/core,
-src/winnow/ui, tests/test_core, and tests/test_ui directories. This
-establishes the foundation for organizing code and tests according to the
-planned architecture.
-
 ## Add __init__.py files to all packages
 
 Create __init__.py files in src/winnow, src/winnow/core, src/winnow/ui,
