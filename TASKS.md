@@ -1,11 +1,5 @@
 # Tasks
 
-## Implement PhotoStatus enum
-
-Create core/session.py with PhotoStatus enum (UNMARKED, KEEPER, DELETE) to
-represent the three possible states for photos. This is needed before building
-the Session class.
-
 ## Implement Session state management class
 
 Build the Session dataclass in core/session.py with directory, images list,
