@@ -1,11 +1,5 @@
 # Tasks
 
-## Verify Nix development environment
-
-Confirm that flake.nix provides all required dependencies: Python 3.11,
-PySide6, Qt6, libjpeg-turbo, ruff, and pytest. Test that `direnv allow`
-activates the environment correctly.
-
 ## Implement Scanner module
 
 Create core/scanner.py with scan_directory() function that finds JPEG files
