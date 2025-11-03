@@ -2,9 +2,10 @@
 
 ## Wire MainWindow components together
 
-Connect ThumbnailStrip's selection_changed signal to ViewingArea's set_images()
-method in MainWindow. This enables the viewing area to update when thumbnail
-selection changes.
+Add set_images() method to ViewingArea (placeholder that just shows/hides empty
+label for now) and connect ThumbnailStrip's selection_changed signal to it in
+MainWindow. This establishes the signal connection for thumbnail selection to
+update the viewing area.
 
 ## Implement ImageWidget with zoom and pan
 
