@@ -824,3 +824,72 @@ def test_thumbnail_selection_updates_all_borders(qapp, portrait_image, landscape
     # First no longer has selection, second does
     assert "border: 3px solid #2196F3" not in first_widget.styleSheet()
     assert "border: 3px solid #2196F3" in second_widget.styleSheet()
+
+
+# ViewingArea integration tests
+
+
+def test_thumbnail_selection_hides_empty_label(qapp, portrait_image, landscape_image):
+    """Test that clicking a thumbnail hides the empty label in viewing area."""
+    window = MainWindow(portrait_image.parent)
+
+    # Initially, empty label should be visible (not hidden)
+    assert not window.viewing_area.empty_label.isHidden()
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 1
+
+    # Click first thumbnail
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Empty label should now be hidden
+    assert window.viewing_area.empty_label.isHidden()
+
+
+def test_thumbnail_deselection_shows_empty_label(qapp, portrait_image, landscape_image):
+    """Test that deselecting all thumbnails shows the empty label again."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 1
+
+    first_widget = thumbnail_widgets[0]
+
+    # Click to select
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Empty label should be hidden
+    assert window.viewing_area.empty_label.isHidden()
+
+    # Ctrl+click to deselect
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ControlModifier,
+        )
+    )
+
+    # Empty label should be visible again (not hidden)
+    assert not window.viewing_area.empty_label.isHidden()

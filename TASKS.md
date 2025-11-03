@@ -1,12 +1,5 @@
 # Tasks
 
-## Wire MainWindow components together
-
-Add set_images() method to ViewingArea (placeholder that just shows/hides empty
-label for now) and connect ThumbnailStrip's selection_changed signal to it in
-MainWindow. This establishes the signal connection for thumbnail selection to
-update the viewing area.
-
 ## Implement ImageWidget with zoom and pan
 
 Create ui/image_widget.py that loads full-resolution QPixmap, displays in

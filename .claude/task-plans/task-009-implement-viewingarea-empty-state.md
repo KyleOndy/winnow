@@ -12,18 +12,21 @@ empty state display.
 ## Research Findings
 
 **Current Implementation:**
+
 - ViewingArea uses QVBoxLayout with a placeholder QLabel showing
   "ViewingArea Placeholder"
 - Has dark background styling (#2a2a2a)
 - No grid layout structure
 
 **Expected Implementation (from ARCHITECTURE.md:557-578):**
+
 - QGridLayout with no margins and 2px spacing
 - Empty state QLabel with "Select photos from thumbnails below"
 - Center-aligned label
 - Label stored as instance variable for future use
 
 **Future Integration:**
+
 - Next task (Wire MainWindow components) will connect ThumbnailStrip selection
   to ViewingArea
 - Later tasks will add `set_images()` method to show/hide empty state and
@@ -34,7 +37,7 @@ empty state display.
 
 ### Modify
 
-- `src/winnow/ui/viewing_area.py:19-27` - Replace __init__ implementation
+- `src/winnow/ui/viewing_area.py:19-27` - Replace **init** implementation
   - Import QGridLayout and Qt from PySide6
   - Change from QVBoxLayout to QGridLayout
   - Update label text and add center alignment

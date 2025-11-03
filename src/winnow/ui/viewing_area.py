@@ -4,6 +4,8 @@ This module provides the top viewing area widget where selected photos are displ
 Currently a placeholder, will be extended to show single photos and comparison grids.
 """
 
+from pathlib import Path
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGridLayout, QLabel, QWidget
 
@@ -30,3 +32,18 @@ class ViewingArea(QWidget):
         self.empty_label = QLabel("Select photos from thumbnails below")
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.empty_label, 0, 0)
+
+    def set_images(self, paths: list[Path]) -> None:
+        """Update the viewing area based on selected photos.
+
+        This is a placeholder stub that shows/hides the empty state label.
+        Future tasks will extend this to create and display ImageWidget instances.
+
+        Args:
+            paths: List of Path objects for selected images.
+                   Empty list shows the empty state message.
+        """
+        if len(paths) == 0:
+            self.empty_label.show()
+        else:
+            self.empty_label.hide()
