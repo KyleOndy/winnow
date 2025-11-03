@@ -1,11 +1,5 @@
 # Tasks
 
-## Create test fixtures for sample images
-
-Set up tests/fixtures directory with small sample JPEG images (portrait,
-landscape, square) for use in unit and integration tests. Keeps test suite
-fast with small files.
-
 ## Implement MainWindow skeleton
 
 Create ui/main_window.py with QMainWindow containing vertical layout, session
