@@ -7,7 +7,7 @@ Thumbnails are generated with configurable size and maintain aspect ratio.
 
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageOps
 from PySide6.QtGui import QImage, QPixmap
 
 
@@ -58,6 +58,9 @@ class Thumbnailer:
         try:
             # Open image with Pillow
             img = Image.open(image_path)
+
+            # Apply EXIF orientation to rotate image correctly
+            img = ImageOps.exif_transpose(img) or img
 
             # Generate thumbnail (maintains aspect ratio)
             img.thumbnail((self.size, self.size), Image.Resampling.LANCZOS)
