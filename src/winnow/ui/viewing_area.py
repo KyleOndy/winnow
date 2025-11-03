@@ -102,8 +102,14 @@ class ViewingArea(QWidget):
         """Clear all currently displayed image widgets.
 
         Removes all widgets from the layout and schedules them for deletion.
-        Also clears the synchronization controller.
+        Also clears the synchronization controller. The empty label is removed
+        from layout if present to allow image widgets to occupy grid positions.
         """
+        # Remove empty label from layout if present
+        if self.layout().indexOf(self.empty_label) >= 0:
+            self.layout().removeWidget(self.empty_label)
+
+        # Clear all image widgets
         for widget in self.image_widgets:
             self.layout().removeWidget(widget)
             widget.deleteLater()
@@ -157,7 +163,9 @@ class ViewingArea(QWidget):
         self.clear_widgets()
 
         if len(paths) == 0:
-            # Show empty state
+            # Show empty state - add back to layout if not present
+            if self.layout().indexOf(self.empty_label) < 0:
+                self.layout().addWidget(self.empty_label, 0, 0)
             self.empty_label.show()
         elif len(paths) == 1:
             # Single image: create ImageWidget and display full-screen
@@ -170,5 +178,27 @@ class ViewingArea(QWidget):
             self.layout().addWidget(widget, 0, 0)
             self.image_widgets.append(widget)
         else:
-            # Multiple images: hide empty state (future comparison mode)
+            # Multiple images: comparison mode with synchronized zoom/pan
             self.empty_label.hide()
+
+            # Calculate grid layout
+            grid = self.calculate_grid_layout(len(paths))
+
+            # Create ImageWidget for each path
+            for i, path in enumerate(paths):
+                row, col = grid[i]
+
+                # Create widget with synchronization enabled
+                widget = ImageWidget(path, self.session, synchronized=True)
+
+                # Connect overlay status changes to emit our signal
+                widget.overlay.status_changed.connect(
+                    lambda p=path: self.photo_status_changed.emit(p)
+                )
+
+                # Add to layout at calculated position
+                self.layout().addWidget(widget, row, col)
+                self.image_widgets.append(widget)
+
+                # Register with sync controller
+                self.sync_controller.add_widget(widget)

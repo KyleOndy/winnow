@@ -1,12 +1,5 @@
 # Tasks
 
-## Update ViewingArea for comparison mode
-
-Modify ViewingArea.set_images() to handle 2+ selected photos by calculating
-grid layout, creating ImageWidget for each with synchronized=True, adding to
-grid at calculated positions, and registering all with
-SynchronizedViewController.
-
 ## Write comparison mode tests
 
 Create tests for 2-5 photos displaying in grid, zooming one photo zooms all,
