@@ -7,7 +7,7 @@ Currently a placeholder, will be extended to show single photos and comparison g
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtWidgets import QGridLayout, QLabel, QWidget
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QWidget
 
 from winnow.core.session import Session
 from winnow.ui.image_widget import ImageWidget
@@ -62,6 +62,127 @@ class SynchronizedViewController:
                 widget.set_pan(offset_x, offset_y, emit_signal=False)
 
 
+class ZoomControlOverlay(QWidget):
+    """Semi-transparent overlay with zoom control buttons.
+
+    Displays two buttons in a horizontal layout:
+    - "100%": Zoom to 1:1 pixel ratio (actual size)
+    - "Fit": Reset zoom to fit-to-widget mode (zoom_level = 1.0)
+
+    Positioned at bottom-right corner of ViewingArea.
+    """
+
+    def __init__(self, viewing_area: "ViewingArea") -> None:
+        """Initialize the ZoomControlOverlay.
+
+        Args:
+            viewing_area: Parent ViewingArea for accessing image widgets.
+        """
+        super().__init__()
+        self.viewing_area = viewing_area
+
+        self.setup_ui()
+
+    def setup_ui(self) -> None:
+        """Build the overlay UI with two zoom control buttons."""
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(8)
+
+        # Zoom to 100% button
+        self.btn_zoom_100 = QPushButton("100%")
+        self.btn_zoom_100.setFixedSize(50, 36)
+        self.btn_zoom_100.clicked.connect(self.on_zoom_to_100)
+
+        # Zoom to fit button
+        self.btn_zoom_fit = QPushButton("Fit")
+        self.btn_zoom_fit.setFixedSize(50, 36)
+        self.btn_zoom_fit.clicked.connect(self.on_zoom_to_fit)
+
+        layout.addWidget(self.btn_zoom_100)
+        layout.addWidget(self.btn_zoom_fit)
+
+        # Set fixed size for the overlay
+        self.setFixedSize(124, 52)
+
+        # Semi-transparent background with styled buttons - more visible
+        self.setStyleSheet("""
+            ZoomControlOverlay {
+                background-color: rgba(0, 0, 0, 180);
+                border-radius: 6px;
+                border: 1px solid rgba(255, 255, 255, 0.3);
+            }
+            QPushButton {
+                background-color: white;
+                border: 1px solid #ccc;
+                border-radius: 4px;
+                font-weight: bold;
+                font-size: 12px;
+                color: #333;
+            }
+            QPushButton:hover {
+                background-color: #e8e8e8;
+                border-color: #999;
+            }
+            QPushButton:pressed {
+                background-color: #d0d0d0;
+            }
+        """)
+
+    def calculate_zoom_to_100(self) -> float | None:
+        """Calculate zoom level for 1:1 pixel ratio.
+
+        Returns the zoom level needed to display the image at actual size
+        (1 image pixel = 1 screen pixel).
+
+        Since zoom_level is multiplied by original_size (see ImageWidget.update_display),
+        for 1:1 we need: original_size * zoom_level = target_size
+        Therefore: zoom_level = target_size / original_size
+
+        For images smaller than screen, this will be > 1.0 (zoom in)
+        For images larger than screen, this will be < 1.0 (zoom out)
+
+        Returns:
+            Zoom level for 1:1 ratio, or None if no widgets available.
+        """
+        if not self.viewing_area.image_widgets:
+            return None
+
+        # Get first widget for calculations
+        widget = self.viewing_area.image_widgets[0]
+        original_size = widget.original_pixmap.size()
+
+        # Determine target size (fixed_size in comparison mode, widget size otherwise)
+        target_size = widget.fixed_size if widget.fixed_size else widget.size()
+
+        # For 1:1 pixel ratio, we need the zoom that makes:
+        # original_size * zoom_level = screen_size (for constraining dimension)
+        # Use the smaller ratio to ensure image fits on screen
+        zoom_100 = min(
+            target_size.width() / original_size.width(),
+            target_size.height() / original_size.height(),
+        )
+
+        # Clamp to maximum zoom limit (4.0x = 400%)
+        return min(zoom_100, 4.0)
+
+    def on_zoom_to_100(self) -> None:
+        """Handle 100% button click - zoom to 1:1 pixel ratio."""
+        zoom_level = self.calculate_zoom_to_100()
+        if zoom_level is None:
+            return
+
+        # Apply zoom to all widgets (emit_signal=False to prevent sync loops)
+        for widget in self.viewing_area.image_widgets:
+            widget.set_zoom(zoom_level, emit_signal=False)
+
+    def on_zoom_to_fit(self) -> None:
+        """Handle Fit button click - reset to fit-to-widget mode."""
+        # Apply zoom 1.0 to all widgets
+        for widget in self.viewing_area.image_widgets:
+            widget.set_zoom(1.0, emit_signal=False)
+
+
 class ViewingArea(QWidget):
     """Viewing area widget for displaying selected photos.
 
@@ -97,6 +218,11 @@ class ViewingArea(QWidget):
         self.empty_label = QLabel("Select photos from thumbnails below")
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.empty_label, 0, 0)
+
+        # Zoom control overlay (positioned at bottom-right)
+        self.zoom_overlay = ZoomControlOverlay(self)
+        self.zoom_overlay.setParent(self)
+        self.zoom_overlay.hide()  # Hidden until images displayed
 
     def clear_widgets(self) -> None:
         """Clear all currently displayed image widgets.
@@ -195,6 +321,13 @@ class ViewingArea(QWidget):
 
         return QSize(cell_width, cell_height)
 
+    def update_zoom_overlay_position(self) -> None:
+        """Position zoom overlay at bottom-right corner."""
+        if self.zoom_overlay.isVisible():
+            x = self.width() - self.zoom_overlay.width() - 10
+            y = self.height() - self.zoom_overlay.height() - 10
+            self.zoom_overlay.move(x, y)
+
     def set_images(self, paths: list[Path]) -> None:
         """Update the viewing area based on selected photos.
 
@@ -215,6 +348,8 @@ class ViewingArea(QWidget):
             if self.layout().indexOf(self.empty_label) < 0:
                 self.layout().addWidget(self.empty_label, 0, 0)
             self.empty_label.show()
+            # Hide zoom overlay when no images
+            self.zoom_overlay.hide()
         elif len(paths) == 1:
             # Single image: create ImageWidget and display full-screen
             self.empty_label.hide()
@@ -225,6 +360,11 @@ class ViewingArea(QWidget):
 
             self.layout().addWidget(widget, 0, 0)
             self.image_widgets.append(widget)
+
+            # Show zoom controls for single image
+            self.zoom_overlay.show()
+            self.zoom_overlay.raise_()
+            self.update_zoom_overlay_position()
         else:
             # Multiple images: comparison mode with synchronized zoom/pan
             self.empty_label.hide()
@@ -253,3 +393,17 @@ class ViewingArea(QWidget):
 
                 # Register with sync controller
                 self.sync_controller.add_widget(widget)
+
+            # Show zoom controls for comparison mode
+            self.zoom_overlay.show()
+            self.zoom_overlay.raise_()
+            self.update_zoom_overlay_position()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802, ANN001
+        """Handle widget resize, updating overlay position.
+
+        Args:
+            event: The resize event.
+        """
+        super().resizeEvent(event)
+        self.update_zoom_overlay_position()

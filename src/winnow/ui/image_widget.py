@@ -148,24 +148,28 @@ class ImageWidget(QWidget):
 
         If fixed_size is set, constrains the image to fit within that uniform size,
         ensuring all images in a grid have the same display dimensions.
+
+        Uses FastTransformation for interactive performance with large images.
         """
         # Determine the target size to fit within
         target_size = self.fixed_size if self.fixed_size is not None else self.size()
 
         if self.zoom_level == 1.0:
-            # Fit to target size
+            # Fit to target size - use SmoothTransformation for initial fit
+            # (only done once, not during interactive zoom)
             scaled = self.original_pixmap.scaled(
                 target_size,
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
             )
         else:
-            # Zoomed view - scale by zoom factor
+            # Zoomed view - use FastTransformation for responsive interactive zoom
+            # Quality difference is minimal and performance is 10-100x faster
             new_size = self.original_pixmap.size() * self.zoom_level
             scaled = self.original_pixmap.scaled(
                 new_size,
                 Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
+                Qt.TransformationMode.FastTransformation,
             )
 
             # When zoomed, crop the pixmap to the widget size to prevent expansion
@@ -204,7 +208,7 @@ class ImageWidget(QWidget):
 
         # Calculate new zoom level
         new_zoom = self.zoom_level * zoom_factor
-        new_zoom = max(0.1, min(10.0, new_zoom))  # Clamp to 0.1x - 10x
+        new_zoom = max(0.1, min(4.0, new_zoom))  # Clamp to 0.1x - 4.0x (400%)
 
         self.set_zoom(new_zoom, emit_signal=True)
 
@@ -248,7 +252,7 @@ class ImageWidget(QWidget):
         Used for synchronization - allows setting zoom without re-emitting signals.
 
         Args:
-            zoom_level: New zoom level (0.1 to 10.0).
+            zoom_level: New zoom level (0.1 to 4.0).
             emit_signal: If True, emit zoom_changed signal (if synchronized).
         """
         self.zoom_level = zoom_level

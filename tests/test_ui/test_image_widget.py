@@ -124,8 +124,8 @@ def test_zoom_clamps_at_maximum(qapp, portrait_image):
     event.angleDelta.return_value = Mock(y=Mock(return_value=120))
     widget.wheelEvent(event)
 
-    # Should clamp at 10.0
-    assert widget.zoom_level == pytest.approx(10.0, rel=0.01)
+    # Should clamp at 4.0 (400% max zoom)
+    assert widget.zoom_level == pytest.approx(4.0, rel=0.01)
 
 
 def test_set_zoom_updates_level(qapp, portrait_image):

@@ -1,12 +1,5 @@
 # Tasks
 
-## Add zoom control buttons to ViewingArea
-
-Add "Zoom to 100%" and "Zoom to Fit" buttons to ViewingArea overlay or control
-bar. "Zoom to 100%" sets zoom_level to achieve 1:1 pixel ratio (actual pixels =
-screen pixels). "Zoom to Fit" resets zoom_level to 1.0. Both buttons sync across
-all images in comparison mode.
-
 ## Fix zoom/pan performance issues
 
 Profile and optimize zoom/pan operations. Current issue: rescaling full-res

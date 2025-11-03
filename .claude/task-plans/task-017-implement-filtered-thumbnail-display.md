@@ -10,6 +10,7 @@ Add refresh_thumbnails() method to ThumbnailStrip that clears existing widgets, 
 ## Research Findings
 
 **Current ThumbnailStrip Implementation:**
+
 - `_create_thumbnail_scroll_area()` (thumbnail_strip.py:259-301) creates all thumbnails at initialization
 - Stores widgets in `self.thumbnail_widgets` list for tracking
 - Creates layout: QScrollArea → container widget → QHBoxLayout → ThumbnailWidget(s) → stretch
@@ -17,20 +18,24 @@ Add refresh_thumbnails() method to ThumbnailStrip that clears existing widgets, 
 - `refresh_thumbnail_border()` (thumbnail_strip.py:344-356) refreshes a single thumbnail's border
 
 **Session Filtering:**
+
 - `session.filtered_images()` (session.py:95-116) returns images matching current filter settings
 - Preserves original order from `session.images`
 - Already tested extensively in test_session.py
 
 **Widget Lifecycle Pattern:**
+
 - Call `widget.deleteLater()` to schedule widget deletion
 - Qt's layout.takeAt(index) removes items from layout
 - Standard clear pattern: iterate while layout.count() > 0
 
 **Thumbnail Caching:**
+
 - Initial load caches thumbnails in `session.thumbnails` dict
 - Can reuse cached QPixmaps instead of regenerating
 
 **Testing Patterns:**
+
 - Tests use pytest with qapp and tmp_path fixtures
 - Filter tests exist in test_main_window.py:184-280
 - Use qtbot.waitSignal() for signal testing
@@ -57,6 +62,7 @@ Add refresh_thumbnails() method to ThumbnailStrip that clears existing widgets, 
    - This allows refresh_thumbnails() to access the layout
 
 2. **Implement refresh_thumbnails() method** (add after refresh_thumbnail_border at line 357)
+
    ```python
    def refresh_thumbnails(self) -> None:
        """Refresh thumbnail display based on current filter settings.
@@ -118,6 +124,7 @@ Add refresh_thumbnails() method to ThumbnailStrip that clears existing widgets, 
 ### Automated Tests
 
 **Test Functions to Add:**
+
 ```python
 def test_refresh_thumbnails_filters_display(qapp, tmp_path):
     """Test refresh_thumbnails only shows filtered images."""
@@ -191,6 +198,7 @@ pytest tests/ -v
 ## Dependencies
 
 **Uses:**
+
 - `session.filtered_images()` - returns filtered list preserving order
 - `session.selected` - list of selected paths (mutable)
 - `session.thumbnails` - cached QPixmap dictionary
@@ -200,6 +208,7 @@ pytest tests/ -v
 - `_update_selection_indicator()` - updates selection count display
 
 **Affects:**
+
 - Thumbnail display updates when filters change
 - Selection state auto-cleaned when filtered photos hidden
 - ViewingArea receives updated selection via selection_changed signal
@@ -209,17 +218,20 @@ pytest tests/ -v
 ## Risks and Unknowns
 
 **Technical Considerations:**
+
 - Widget deletion via `deleteLater()` is asynchronous - Qt handles cleanup on next event loop
 - Clearing layout while widgets exist is safe - Qt maintains proper lifecycle
 - Reusing cached thumbnails improves performance vs regenerating
 - Selection preservation uses `in` operator on list (O(n) but lists are small ~100-300 items)
 
 **Edge Cases:**
+
 - Empty filtered list (all filters off) → should show no thumbnails ✓
 - All photos filtered out while some selected → selection becomes empty ✓
 - Rapid filter toggling → Qt queues deleteLater() calls safely ✓
 
 **Performance:**
+
 - Clearing and recreating widgets is fast for typical counts (50-300 thumbnails)
 - Reusing cached thumbnails avoids regeneration overhead
 - Expected refresh time: <50ms for 200 photos
