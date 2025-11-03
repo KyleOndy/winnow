@@ -6,12 +6,6 @@ Add calculate_grid_layout() method to ViewingArea that returns list of (row,
 col) positions for photo count: 2 photos (1x2 side-by-side), 3 photos (1x3
 horizontal), 4 photos (2x2 grid), 5+ photos (dynamic grid with rows of 3).
 
-## Add synchronization signals to ImageWidget
-
-Extend ImageWidget with synchronized flag, zoom_changed and pan_changed signals
-emitted on changes, and set_zoom()/set_pan() methods that update without
-re-emitting signals. Needed for comparison mode coordination.
-
 ## Implement SynchronizedViewController
 
 Create SynchronizedViewController class in ui/viewing_area.py that tracks

@@ -82,9 +82,7 @@ class ViewingArea(QWidget):
             widget = ImageWidget(paths[0], self.session, synchronized=False)
 
             # Connect overlay status changes to emit our signal
-            widget.overlay.status_changed.connect(
-                lambda: self.photo_status_changed.emit(paths[0])
-            )
+            widget.overlay.status_changed.connect(lambda: self.photo_status_changed.emit(paths[0]))
 
             self.layout().addWidget(widget, 0, 0)
             self.current_widget = widget
