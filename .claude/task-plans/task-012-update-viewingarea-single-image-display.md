@@ -21,19 +21,19 @@ Modify ViewingArea.set_images() to handle: 0 selected (show empty state), 1 sele
 
 ### Modify
 
-- `src/winnow/ui/viewing_area.py:22-49` - Add session parameter to __init__, store current widget reference, implement widget clearing and ImageWidget creation in set_images()
+- `src/winnow/ui/viewing_area.py:22-49` - Add session parameter to **init**, store current widget reference, implement widget clearing and ImageWidget creation in set_images()
 - `src/winnow/ui/main_window.py:57` - Pass session to ViewingArea constructor
 - `tests/test_ui/test_viewing_area.py:6-76` - Update all test fixtures to pass session, add tests for ImageWidget creation and clearing
 
 ## Implementation Approach
 
-1. **Update ViewingArea imports and __init__()** (viewing_area.py:1-35):
+1. **Update ViewingArea imports and **init**()** (viewing_area.py:1-35):
    - Add imports: `from winnow.ui.image_widget import ImageWidget` and `from winnow.core.session import Session`
-   - Add `session: Session` parameter to __init__
+   - Add `session: Session` parameter to **init**
    - Store as `self.session`
    - Add `self.current_widget: ImageWidget | None = None` instance variable to track displayed widget
 
-2. **Add clear_widgets() helper method** (new method after __init__):
+2. **Add clear_widgets() helper method** (new method after **init**):
    - Check if `self.current_widget` exists
    - If exists: call `self.layout().removeWidget(self.current_widget)`, then `self.current_widget.deleteLater()`, set to None
    - Ensures proper widget cleanup and prevents memory leaks
@@ -63,6 +63,7 @@ Modify ViewingArea.set_images() to handle: 0 selected (show empty state), 1 sele
 ### Automated Tests
 
 **Updated existing tests (6 tests)**:
+
 - `test_viewing_area_initial_state` - Pass session to constructor
 - `test_viewing_area_set_images_empty_list` - Pass session to constructor
 - `test_viewing_area_set_images_single_path` - Pass session to constructor, verify ImageWidget created
@@ -71,6 +72,7 @@ Modify ViewingArea.set_images() to handle: 0 selected (show empty state), 1 sele
 - All tests should continue passing with session parameter added
 
 **New tests**:
+
 - `test_viewing_area_creates_image_widget_for_single_path`:
   - Create ViewingArea with session
   - Create test image path using portrait_image fixture
@@ -142,14 +144,17 @@ ruff format src/winnow/ui/viewing_area.py tests/test_ui/test_viewing_area.py src
 ## Risks and Unknowns
 
 **Technical Risks:**
+
 - **Widget lifecycle management**: Must properly remove widgets from layout and call deleteLater() to avoid memory leaks. Qt's deleteLater() queues deletion for next event loop cycle, which is safe.
 - **Layout state**: Must ensure layout properly updates when widgets are added/removed. QGridLayout.addWidget() and removeWidget() handle this automatically.
 
 **Performance Considerations:**
+
 - Loading full-resolution images via QPixmap is fast (ImageWidget.load_full_image uses Qt's optimized loader)
 - Widget creation/destruction should be fast enough for responsive UI
 
 **Future Extension:**
+
 - Code structure supports adding comparison mode (2+ images) in next task
 - The `if len(paths) > 1` branch is a clear extension point
 
@@ -160,6 +165,7 @@ ruff format src/winnow/ui/viewing_area.py tests/test_ui/test_viewing_area.py src
 None - ready to implement.
 
 The approach:
+
 - Follows existing Qt widget patterns in the codebase
 - Uses already-tested ImageWidget component
 - Has clear test coverage strategy

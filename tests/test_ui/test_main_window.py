@@ -1,5 +1,6 @@
 """Tests for the MainWindow widget."""
 
+import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QPushButton, QScrollArea, QSlider
@@ -893,3 +894,243 @@ def test_thumbnail_deselection_shows_empty_label(qapp, portrait_image, landscape
 
     # Empty label should be visible again (not hidden)
     assert not window.viewing_area.empty_label.isHidden()
+
+
+# Single Image View Integration Tests
+
+
+@pytest.mark.integration
+def test_single_thumbnail_selection_creates_image_widget(qapp, portrait_image, landscape_image):
+    """Test that selecting a single thumbnail creates ImageWidget in ViewingArea."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 1
+
+    # Click first thumbnail
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Verify ImageWidget was created
+    assert window.viewing_area.current_widget is not None
+    from winnow.ui.image_widget import ImageWidget
+
+    assert isinstance(window.viewing_area.current_widget, ImageWidget)
+    assert window.viewing_area.current_widget.path == first_widget.path
+    assert window.viewing_area.empty_label.isHidden()
+
+
+@pytest.mark.integration
+def test_image_widget_displays_correct_image(qapp, portrait_image, landscape_image):
+    """Test that ImageWidget loads and displays the correct image."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 1
+
+    # Click first thumbnail
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Verify image is loaded and displayed
+    image_widget = window.viewing_area.current_widget
+    assert image_widget is not None
+    assert image_widget.original_pixmap is not None
+    assert not image_widget.original_pixmap.isNull()
+    assert image_widget.image_label.pixmap() is not None
+    assert not image_widget.image_label.pixmap().isNull()
+
+
+@pytest.mark.integration
+def test_status_overlay_keeper_button_updates_session(qapp, portrait_image, landscape_image):
+    """Test that clicking K button marks photo as keeper in session."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets and click first one
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Get the ImageWidget and its overlay
+    image_widget = window.viewing_area.current_widget
+    assert image_widget is not None
+    overlay = image_widget.overlay
+
+    # Initial status should be unmarked
+    from winnow.core.session import PhotoStatus
+
+    assert window.session.get_status(first_widget.path) == PhotoStatus.UNMARKED
+
+    # Click keeper button
+    overlay.btn_keeper.click()
+
+    # Verify status changed to keeper
+    assert window.session.get_status(first_widget.path) == PhotoStatus.KEEPER
+
+    # Verify button appearance updated (green background)
+    assert "#4CAF50" in overlay.btn_keeper.styleSheet()
+    assert "color: white" in overlay.btn_keeper.styleSheet()
+
+
+@pytest.mark.integration
+def test_status_overlay_delete_button_updates_session(qapp, portrait_image, landscape_image):
+    """Test that clicking D button marks photo for deletion in session."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets and click first one
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Get the ImageWidget and its overlay
+    image_widget = window.viewing_area.current_widget
+    assert image_widget is not None
+    overlay = image_widget.overlay
+
+    # Initial status should be unmarked
+    from winnow.core.session import PhotoStatus
+
+    assert window.session.get_status(first_widget.path) == PhotoStatus.UNMARKED
+
+    # Click delete button
+    overlay.btn_delete.click()
+
+    # Verify status changed to delete
+    assert window.session.get_status(first_widget.path) == PhotoStatus.DELETE
+
+    # Verify button appearance updated (red background)
+    assert "#F44336" in overlay.btn_delete.styleSheet()
+    assert "color: white" in overlay.btn_delete.styleSheet()
+
+
+@pytest.mark.integration
+def test_status_overlay_clear_button_updates_session(qapp, portrait_image, landscape_image):
+    """Test that clicking X button clears status back to unmarked."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets and click first one
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Get the ImageWidget and its overlay
+    image_widget = window.viewing_area.current_widget
+    assert image_widget is not None
+    overlay = image_widget.overlay
+
+    from winnow.core.session import PhotoStatus
+
+    # Mark as keeper first
+    overlay.btn_keeper.click()
+    assert window.session.get_status(first_widget.path) == PhotoStatus.KEEPER
+    assert "#4CAF50" in overlay.btn_keeper.styleSheet()
+
+    # Click clear button
+    overlay.btn_clear.click()
+
+    # Verify status returned to unmarked
+    assert window.session.get_status(first_widget.path) == PhotoStatus.UNMARKED
+
+    # Verify buttons returned to white background
+    assert "background-color: white" in overlay.btn_keeper.styleSheet()
+    assert "background-color: white" in overlay.btn_delete.styleSheet()
+    assert "background-color: white" in overlay.btn_clear.styleSheet()
+
+
+@pytest.mark.integration
+def test_switching_between_images_updates_widget(qapp, portrait_image, landscape_image):
+    """Test that selecting different thumbnails updates the ImageWidget correctly."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 2
+
+    # Click first thumbnail
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Capture first ImageWidget
+    first_image_widget = window.viewing_area.current_widget
+    assert first_image_widget is not None
+    assert first_image_widget.path == first_widget.path
+
+    # Click second thumbnail
+    second_widget = thumbnail_widgets[1]
+    second_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            second_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Verify new ImageWidget was created
+    second_image_widget = window.viewing_area.current_widget
+    assert second_image_widget is not None
+    assert second_image_widget.path == second_widget.path
+    assert second_image_widget is not first_image_widget
+
+    # Verify first widget was cleared from layout
+    from winnow.ui.image_widget import ImageWidget
+
+    layout_widgets = [
+        window.viewing_area.layout().itemAt(i).widget()
+        for i in range(window.viewing_area.layout().count())
+        if window.viewing_area.layout().itemAt(i).widget() is not None
+    ]
+    image_widgets_in_layout = [w for w in layout_widgets if isinstance(w, ImageWidget)]
+    assert len(image_widgets_in_layout) == 1
+    assert image_widgets_in_layout[0] is second_image_widget

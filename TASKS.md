@@ -1,11 +1,5 @@
 # Tasks
 
-## Write single image view integration tests
-
-Extend test_main_window.py with integration tests verifying that selecting a
-single thumbnail creates an ImageWidget in ViewingArea, displays full-screen,
-and status overlay buttons work end-to-end. Validates Phase 3 completion.
-
 ## Test status changes update thumbnails
 
 Write integration test verifying that marking a photo as keeper/delete via
