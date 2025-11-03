@@ -8,7 +8,9 @@ from PySide6.QtGui import QPixmap
 from winnow.core.thumbnailer import Thumbnailer
 
 
-def create_test_image(tmp_path: Path, filename: str, width: int, height: int, mode: str = "RGB") -> Path:
+def create_test_image(
+    tmp_path: Path, filename: str, width: int, height: int, mode: str = "RGB"
+) -> Path:
     """Create a test image with the specified dimensions and mode.
 
     Args:
