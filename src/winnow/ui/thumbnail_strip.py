@@ -159,10 +159,14 @@ class ThumbnailStrip(QWidget):
         """
         if shift_pressed and self.last_clicked_path is not None:
             # Range select: select all thumbnails between last clicked and this one
+            # IMPORTANT: Use filtered_images() to only select visible thumbnails
             try:
-                # Find indices in the session.images list
-                start_idx = self.session.images.index(self.last_clicked_path)
-                end_idx = self.session.images.index(path)
+                # Get currently filtered/visible images
+                visible_images = self.session.filtered_images()
+
+                # Find indices in the visible images list (not all images)
+                start_idx = visible_images.index(self.last_clicked_path)
+                end_idx = visible_images.index(path)
 
                 # Ensure start is before end
                 if start_idx > end_idx:
@@ -173,9 +177,9 @@ class ThumbnailStrip(QWidget):
                 if not ctrl_pressed:
                     self.session.selected.clear()
 
-                # Add all images in the range to selection
+                # Add all visible images in the range to selection
                 for i in range(start_idx, end_idx + 1):
-                    img_path = self.session.images[i]
+                    img_path = visible_images[i]
                     if img_path not in self.session.selected:
                         self.session.selected.append(img_path)
             except ValueError:
@@ -233,6 +237,32 @@ class ThumbnailStrip(QWidget):
         self.deletes_btn.setChecked(False)  # Hide deletes by default
         self.deletes_btn.clicked.connect(self.on_filter_toggle)
 
+        # Apply styling to make checked/unchecked state more obvious
+        button_style = """
+            QPushButton {
+                padding: 5px 10px;
+                border: 2px solid #999;
+                border-radius: 4px;
+                background-color: #f0f0f0;
+                color: #666;
+            }
+            QPushButton:checked {
+                background-color: #2196F3;
+                color: white;
+                border-color: #1976D2;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                border-color: #666;
+            }
+            QPushButton:checked:hover {
+                background-color: #1976D2;
+            }
+        """
+        self.unmarked_btn.setStyleSheet(button_style)
+        self.keepers_btn.setStyleSheet(button_style)
+        self.deletes_btn.setStyleSheet(button_style)
+
         control_layout.addWidget(self.unmarked_btn)
         control_layout.addWidget(self.keepers_btn)
         control_layout.addWidget(self.deletes_btn)
@@ -272,10 +302,12 @@ class ThumbnailStrip(QWidget):
 
         # Create container widget for thumbnails
         container = QWidget()
-        container_layout = QHBoxLayout(container)
-        container_layout.setContentsMargins(10, 10, 10, 10)
-        container_layout.setSpacing(5)
-        container_layout.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.container_layout = QHBoxLayout(container)
+        self.container_layout.setContentsMargins(10, 10, 10, 10)
+        self.container_layout.setSpacing(5)
+        self.container_layout.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
 
         # Generate and display all thumbnails
         for image_path in self.session.images:
@@ -292,10 +324,10 @@ class ThumbnailStrip(QWidget):
             self.thumbnail_widgets.append(thumbnail_widget)
 
             # Add to layout
-            container_layout.addWidget(thumbnail_widget)
+            self.container_layout.addWidget(thumbnail_widget)
 
         # Add stretch to prevent thumbnails from spreading out
-        container_layout.addStretch()
+        self.container_layout.addStretch()
 
         scroll_area.setWidget(container)
         return scroll_area
@@ -329,9 +361,8 @@ class ThumbnailStrip(QWidget):
     def on_filter_toggle(self) -> None:
         """Handle filter button toggles.
 
-        Updates session filter state based on button checked states and
-        emits filter_changed signal. The actual thumbnail display refresh
-        is handled by the next task.
+        Updates session filter state based on button checked states,
+        emits filter_changed signal, and refreshes the thumbnail display.
         """
         # Update session filter state from button states
         self.session.show_unmarked = self.unmarked_btn.isChecked()
@@ -340,6 +371,9 @@ class ThumbnailStrip(QWidget):
 
         # Emit signal to notify listeners that filters have changed
         self.filter_changed.emit()
+
+        # Refresh thumbnail display based on new filter state
+        self.refresh_thumbnails()
 
     def refresh_thumbnail_border(self, path: Path) -> None:
         """Refresh the border appearance for a specific thumbnail.
@@ -354,3 +388,68 @@ class ThumbnailStrip(QWidget):
             if widget.path == path:
                 widget.update_appearance()
                 break
+
+    def on_photo_status_changed(self, path: Path) -> None:
+        """Handle photo status changes, refreshing display if filtering is affected.
+
+        When a photo's status changes, check if it should now be hidden or shown
+        based on current filter settings. If so, refresh the entire display.
+        Otherwise, just update the thumbnail border.
+
+        Args:
+            path: Path to the photo whose status changed.
+        """
+        # Check if photo is currently visible
+        was_visible = path in [w.path for w in self.thumbnail_widgets]
+
+        # Check if photo should be visible with current filters
+        should_be_visible = path in self.session.filtered_images()
+
+        # If visibility changed, refresh entire display
+        if was_visible != should_be_visible:
+            self.refresh_thumbnails()
+        else:
+            # Just update the border color
+            self.refresh_thumbnail_border(path)
+
+    def refresh_thumbnails(self) -> None:
+        """Refresh thumbnail display based on current filter settings.
+
+        Clears existing thumbnail widgets and recreates only those matching
+        the current filter criteria. Preserves selection state for photos
+        that remain visible after filtering.
+        """
+        # Get filtered images
+        filtered = self.session.filtered_images()
+
+        # Preserve selection only for still-visible images
+        self.session.selected = [p for p in self.session.selected if p in filtered]
+
+        # Clear all widgets from layout
+        while self.container_layout.count():
+            item = self.container_layout.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+
+        # Clear widget tracking list
+        self.thumbnail_widgets.clear()
+
+        # Recreate thumbnails for filtered images
+        for image_path in filtered:
+            # Reuse cached thumbnail if available, otherwise generate
+            if image_path in self.session.thumbnails:
+                pixmap = self.session.thumbnails[image_path]
+            else:
+                pixmap = self.thumbnailer.generate(image_path)
+                self.session.thumbnails[image_path] = pixmap
+
+            # Create and add thumbnail widget
+            thumbnail_widget = ThumbnailWidget(pixmap, image_path, self.session, self)
+            self.thumbnail_widgets.append(thumbnail_widget)
+            self.container_layout.addWidget(thumbnail_widget)
+
+        # Add stretch to push thumbnails to the left
+        self.container_layout.addStretch()
+
+        # Update selection indicator
+        self._update_selection_indicator()

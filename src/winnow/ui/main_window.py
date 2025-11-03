@@ -61,8 +61,9 @@ class MainWindow(QMainWindow):
 
         # Connect signals
         self.thumbnail_strip.selection_changed.connect(self.viewing_area.set_images)
+        # When photo status changes, update display (refreshes if filtering affected)
         self.viewing_area.photo_status_changed.connect(
-            self.thumbnail_strip.refresh_thumbnail_border
+            self.thumbnail_strip.on_photo_status_changed
         )
 
         layout.addWidget(self.viewing_area)

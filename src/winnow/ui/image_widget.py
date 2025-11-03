@@ -124,6 +124,12 @@ class ImageWidget(QWidget):
         # Image display label
         self.image_label = QLabel()
         self.image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        # Enable clipping so zoomed images don't expand the widget
+        self.image_label.setScaledContents(False)
+        # Set maximum size policy to prevent expansion
+        from PySide6.QtWidgets import QSizePolicy
+
+        self.image_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         layout.addWidget(self.image_label)
 
         # Status overlay (positioned at top-left)
@@ -137,7 +143,8 @@ class ImageWidget(QWidget):
         """Update the displayed image based on current zoom and pan state.
 
         At zoom_level 1.0, fits the image to the available size (widget or fixed_size)
-        while maintaining aspect ratio. At other zoom levels, scales by the zoom factor.
+        while maintaining aspect ratio. At other zoom levels, scales by the zoom factor
+        and clips to the widget bounds to prevent the window from expanding.
 
         If fixed_size is set, constrains the image to fit within that uniform size,
         ensuring all images in a grid have the same display dimensions.
@@ -160,6 +167,25 @@ class ImageWidget(QWidget):
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
             )
+
+            # When zoomed, crop the pixmap to the widget size to prevent expansion
+            # This ensures the window stays the same size and we only see a portion
+            if scaled.width() > target_size.width() or scaled.height() > target_size.height():
+                # Calculate the crop rectangle centered on pan_offset
+                from PySide6.QtCore import QRect
+
+                # Center point (accounting for pan offset)
+                center_x = scaled.width() // 2 - self.pan_offset.x()
+                center_y = scaled.height() // 2 - self.pan_offset.y()
+
+                # Crop rectangle
+                crop_x = max(0, center_x - target_size.width() // 2)
+                crop_y = max(0, center_y - target_size.height() // 2)
+                crop_width = min(target_size.width(), scaled.width() - crop_x)
+                crop_height = min(target_size.height(), scaled.height() - crop_y)
+
+                # Crop the pixmap
+                scaled = scaled.copy(QRect(crop_x, crop_y, crop_width, crop_height))
 
         self.image_label.setPixmap(scaled)
 

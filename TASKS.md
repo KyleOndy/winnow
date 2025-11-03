@@ -1,11 +1,32 @@
 # Tasks
 
-## Implement filtered thumbnail display
+## Add zoom control buttons to ViewingArea
 
-Add refresh_thumbnails() method to ThumbnailStrip that clears existing widgets,
-calls session.filtered_images(), recreates only visible thumbnails, and
-preserves selection state if still visible. Applies active filters to the
-display.
+Add "Zoom to 100%" and "Zoom to Fit" buttons to ViewingArea overlay or control
+bar. "Zoom to 100%" sets zoom_level to achieve 1:1 pixel ratio (actual pixels =
+screen pixels). "Zoom to Fit" resets zoom_level to 1.0. Both buttons sync across
+all images in comparison mode.
+
+## Fix zoom/pan performance issues
+
+Profile and optimize zoom/pan operations. Current issue: rescaling full-res
+images on every mouse move. Solution: Cache scaled pixmaps at current zoom level
+and only regenerate on zoom change, not on pan. Target: 60fps pan performance
+even with large images. Consider using QPixmapCache or similar.
+
+## Support synced zoom/pan when adding photos to comparison
+
+When selection changes during comparison mode (e.g., 4 photos → 5 photos), new
+ImageWidgets should inherit current zoom_level and pan_offset from existing
+widgets. Check ViewingArea.set_images() and ensure new widgets sync to current
+state before display.
+
+## Implement per-image pan offsets in comparison mode
+
+Add "offset mode" toggled by modifier key (Alt or Cmd). When enabled, panning
+affects only the focused image and stores an offset relative to synchronized
+position. When disabled, all images pan together but respect their individual
+offsets. Enables alignment of differently-framed photos for comparison.
 
 ## Implement deletion confirmation flow
 

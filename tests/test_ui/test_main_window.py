@@ -1308,19 +1308,20 @@ def test_status_change_via_overlay_updates_thumbnail_border_keeper(
 def test_status_change_via_overlay_updates_thumbnail_border_delete(
     qapp, portrait_image, landscape_image
 ):
-    """Test that marking photo as delete via overlay updates thumbnail border to red."""
+    """Test that marking photo as delete hides it (deletes hidden by default)."""
     window = MainWindow(portrait_image.parent)
 
-    # Get thumbnail widgets
-    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
-    assert len(thumbnail_widgets) >= 1
+    # Use the thumbnail_widgets list directly (more reliable than findChildren)
+    initial_count = len(window.thumbnail_strip.thumbnail_widgets)
+    assert initial_count >= 1
 
-    first_widget = thumbnail_widgets[0]
+    first_widget = window.thumbnail_strip.thumbnail_widgets[0]
+    first_path = first_widget.path
 
     # Verify initial state - unmarked (gray 1px border)
     from winnow.core.session import PhotoStatus
 
-    assert window.session.get_status(first_widget.path) == PhotoStatus.UNMARKED
+    assert window.session.get_status(first_path) == PhotoStatus.UNMARKED
     assert "border: 1px solid #757575" in first_widget.styleSheet()
 
     # Click thumbnail to select it
@@ -1345,19 +1346,179 @@ def test_status_change_via_overlay_updates_thumbnail_border_delete(
     overlay.btn_delete.click()
 
     # Verify session state updated
-    assert window.session.get_status(first_widget.path) == PhotoStatus.DELETE
+    assert window.session.get_status(first_path) == PhotoStatus.DELETE
 
-    # Verify thumbnail border updated to red (delete border)
-    # Deselect to see the delete border (since selection border has priority)
-    first_widget.mousePressEvent(
-        QMouseEvent(
-            QMouseEvent.Type.MouseButtonPress,
-            first_widget.rect().center(),
-            Qt.MouseButton.LeftButton,
-            Qt.MouseButton.LeftButton,
-            Qt.KeyboardModifier.ControlModifier,  # Ctrl+click to deselect
-        )
-    )
+    # Since deletes are hidden by default, the thumbnail should now be gone
+    assert len(window.thumbnail_strip.thumbnail_widgets) == initial_count - 1
 
-    # Now thumbnail should show delete border (red 2px)
-    assert "border: 2px solid #F44336" in first_widget.styleSheet()
+    # Verify the deleted photo is no longer in the thumbnail list
+    remaining_paths = [w.path for w in window.thumbnail_strip.thumbnail_widgets]
+    assert first_path not in remaining_paths
+
+    # Verify it was removed from selection as well
+    assert first_path not in window.session.selected
+
+
+def test_refresh_thumbnails_filters_display(qapp, tmp_path):
+    """Test refresh_thumbnails only shows filtered images."""
+    # Create test directory with 6 photos
+    test_dir = tmp_path / "photos"
+    test_dir.mkdir()
+    photos = []
+    for i in range(6):
+        photo = test_dir / f"photo{i}.jpg"
+        photo.touch()
+        photos.append(photo)
+
+    window = MainWindow(test_dir)
+    session = window.session
+    strip = window.thumbnail_strip
+
+    # Mark photos: 0,1 = keepers, 2,3 = deletes, 4,5 = unmarked
+    session.set_status(photos[0], session.get_status(photos[0]).__class__.KEEPER)
+    session.set_status(photos[1], session.get_status(photos[1]).__class__.KEEPER)
+    session.set_status(photos[2], session.get_status(photos[2]).__class__.DELETE)
+    session.set_status(photos[3], session.get_status(photos[3]).__class__.DELETE)
+
+    # Initial state: all 6 thumbnails should be visible
+    assert len(strip.thumbnail_widgets) == 6
+
+    # Set filters: show only keepers
+    session.show_keepers = True
+    session.show_deletes = False
+    session.show_unmarked = False
+    strip.refresh_thumbnails()
+
+    # Should only show 2 keeper thumbnails
+    assert len(strip.thumbnail_widgets) == 2
+    keeper_paths = [w.path for w in strip.thumbnail_widgets]
+    assert photos[0] in keeper_paths
+    assert photos[1] in keeper_paths
+
+
+def test_refresh_thumbnails_preserves_visible_selection(qapp, tmp_path):
+    """Test selection preserved for visible photos after filter."""
+    test_dir = tmp_path / "photos"
+    test_dir.mkdir()
+    photos = []
+    for i in range(4):
+        photo = test_dir / f"photo{i}.jpg"
+        photo.touch()
+        photos.append(photo)
+
+    window = MainWindow(test_dir)
+    session = window.session
+    strip = window.thumbnail_strip
+
+    # Select all 4 photos
+    session.selected = photos.copy()
+
+    # Mark 2 as keepers, 2 as deletes
+    from winnow.core.session import PhotoStatus
+
+    session.set_status(photos[0], PhotoStatus.KEEPER)
+    session.set_status(photos[1], PhotoStatus.KEEPER)
+    session.set_status(photos[2], PhotoStatus.DELETE)
+    session.set_status(photos[3], PhotoStatus.DELETE)
+
+    # Filter to show only keepers
+    session.show_keepers = True
+    session.show_deletes = False
+    session.show_unmarked = False
+    strip.refresh_thumbnails()
+
+    # Only the 2 keepers should remain selected
+    assert len(session.selected) == 2
+    assert photos[0] in session.selected
+    assert photos[1] in session.selected
+    assert photos[2] not in session.selected
+    assert photos[3] not in session.selected
+
+
+def test_refresh_thumbnails_clears_hidden_selection(qapp, tmp_path):
+    """Test selection cleared for photos filtered out."""
+    test_dir = tmp_path / "photos"
+    test_dir.mkdir()
+    photo1 = test_dir / "photo1.jpg"
+    photo2 = test_dir / "photo2.jpg"
+    photo1.touch()
+    photo2.touch()
+
+    window = MainWindow(test_dir)
+    session = window.session
+    strip = window.thumbnail_strip
+
+    # Select a photo and mark it for deletion
+    session.selected = [photo1]
+    from winnow.core.session import PhotoStatus
+
+    session.set_status(photo1, PhotoStatus.DELETE)
+
+    # Filter to hide deletes
+    session.show_deletes = False
+    strip.refresh_thumbnails()
+
+    # Selection should be empty (photo1 is hidden)
+    assert len(session.selected) == 0
+
+
+def test_filter_button_triggers_refresh(qapp, tmp_path):
+    """Test clicking filter button refreshes display."""
+    test_dir = tmp_path / "photos"
+    test_dir.mkdir()
+    photos = []
+    for i in range(4):
+        photo = test_dir / f"photo{i}.jpg"
+        photo.touch()
+        photos.append(photo)
+
+    window = MainWindow(test_dir)
+    session = window.session
+    strip = window.thumbnail_strip
+
+    # Mark 2 photos for deletion
+    from winnow.core.session import PhotoStatus
+
+    session.set_status(photos[0], PhotoStatus.DELETE)
+    session.set_status(photos[1], PhotoStatus.DELETE)
+
+    # Initial state: all 4 thumbnails visible
+    initial_count = len(strip.thumbnail_widgets)
+    assert initial_count == 4
+
+    # Click deletes button to hide them (it starts unchecked/hidden)
+    # Deletes are hidden by default, so clicking should show them
+    strip.deletes_btn.click()
+
+    # Should still have 4 thumbnails (now showing deletes)
+    assert len(strip.thumbnail_widgets) == 4
+
+    # Click deletes button again to hide them
+    strip.deletes_btn.click()
+
+    # Should have 2 thumbnails (deletes hidden)
+    assert len(strip.thumbnail_widgets) == 2
+
+
+def test_refresh_with_all_filters_disabled(qapp, tmp_path):
+    """Test refresh with all filters off shows no thumbnails."""
+    test_dir = tmp_path / "photos"
+    test_dir.mkdir()
+    (test_dir / "photo1.jpg").touch()
+    (test_dir / "photo2.jpg").touch()
+
+    window = MainWindow(test_dir)
+    session = window.session
+    strip = window.thumbnail_strip
+
+    # Initial state: 2 thumbnails
+    assert len(strip.thumbnail_widgets) == 2
+
+    # Disable all filters
+    session.show_unmarked = False
+    session.show_keepers = False
+    session.show_deletes = False
+    strip.refresh_thumbnails()
+
+    # Should have no thumbnails
+    assert len(strip.thumbnail_widgets) == 0
