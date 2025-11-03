@@ -10,6 +10,8 @@ from pathlib import Path
 
 from PySide6.QtGui import QPixmap
 
+from winnow.core.image_cache import ImageCache
+
 
 class PhotoStatus(Enum):
     """Enumeration of possible photo states during culling.
@@ -51,6 +53,9 @@ class Session:
 
     # Thumbnail cache (in-memory only)
     thumbnails: dict[Path, QPixmap] = field(default_factory=dict)
+
+    # Full-resolution image cache
+    image_cache: ImageCache | None = None
 
     def get_status(self, path: Path) -> PhotoStatus:
         """Get the status of a photo.
@@ -117,3 +122,16 @@ class Session:
             Number of photos in the deletes set.
         """
         return len(self.deletes)
+
+    def get_full_image(self, path: Path) -> QPixmap | None:
+        """Get full-resolution image from cache.
+
+        Args:
+            path: Path to the image file.
+
+        Returns:
+            Cached QPixmap if available, None otherwise.
+        """
+        if self.image_cache is None:
+            return None
+        return self.image_cache.get(path)

@@ -6,7 +6,7 @@ Currently a placeholder, will be extended to show single photos and comparison g
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import QGridLayout, QLabel, QWidget
 
 from winnow.core.session import Session
@@ -147,13 +147,61 @@ class ViewingArea(QWidget):
             # 5+ photos: rows of 3
             return [(i // 3, i % 3) for i in range(count)]
 
+    def calculate_grid_dimensions(self, count: int) -> tuple[int, int]:
+        """Calculate grid dimensions (rows, cols) for a given photo count.
+
+        Args:
+            count: Number of photos to display.
+
+        Returns:
+            Tuple of (rows, cols) for the grid.
+        """
+        if count == 0 or count == 1:
+            return (1, 1)
+        elif count == 2:
+            return (1, 2)
+        elif count == 3:
+            return (1, 3)
+        elif count == 4:
+            return (2, 2)
+        else:
+            # 5+ photos: rows of 3
+            rows = (count + 2) // 3  # Ceiling division
+            return (rows, 3)
+
+    def calculate_uniform_cell_size(self, count: int) -> QSize:
+        """Calculate uniform cell size for grid layout.
+
+        All cells get exactly the same size regardless of image aspect ratios.
+        Size is calculated based on viewport dimensions and grid structure.
+
+        Args:
+            count: Number of photos to display.
+
+        Returns:
+            QSize representing the uniform size for each grid cell.
+        """
+        if count <= 1:
+            # Single image gets full viewport
+            return self.size()
+
+        # Get grid dimensions
+        rows, cols = self.calculate_grid_dimensions(count)
+
+        # Calculate uniform cell size based on viewport
+        viewport = self.size()
+        cell_width = viewport.width() // cols
+        cell_height = viewport.height() // rows
+
+        return QSize(cell_width, cell_height)
+
     def set_images(self, paths: list[Path]) -> None:
         """Update the viewing area based on selected photos.
 
         Handles three cases:
         - 0 selected: Shows empty state message
         - 1 selected: Creates and displays ImageWidget full-screen
-        - 2+ selected: Hides empty state (stub for future comparison mode)
+        - 2+ selected: Creates grid with uniform cell sizing
 
         Args:
             paths: List of Path objects for selected images.
@@ -181,15 +229,18 @@ class ViewingArea(QWidget):
             # Multiple images: comparison mode with synchronized zoom/pan
             self.empty_label.hide()
 
+            # Calculate uniform cell size for all images
+            cell_size = self.calculate_uniform_cell_size(len(paths))
+
             # Calculate grid layout
             grid = self.calculate_grid_layout(len(paths))
 
-            # Create ImageWidget for each path
+            # Create ImageWidget for each path with uniform size constraint
             for i, path in enumerate(paths):
                 row, col = grid[i]
 
-                # Create widget with synchronization enabled
-                widget = ImageWidget(path, self.session, synchronized=True)
+                # Create widget with synchronization enabled and fixed size
+                widget = ImageWidget(path, self.session, synchronized=True, fixed_size=cell_size)
 
                 # Connect overlay status changes to emit our signal
                 widget.overlay.status_changed.connect(

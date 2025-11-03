@@ -7,7 +7,7 @@ plus a status overlay for marking photos as keeper/delete/unmarked.
 from pathlib import Path
 
 from PIL import Image, ImageOps
-from PySide6.QtCore import QPoint, Qt, Signal
+from PySide6.QtCore import QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QImage, QMouseEvent, QPixmap, QWheelEvent
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -32,25 +32,33 @@ class ImageWidget(QWidget):
     zoom_changed = Signal(float)
     pan_changed = Signal(int, int)
 
-    def __init__(self, path: Path, session: Session, synchronized: bool = False) -> None:
+    def __init__(
+        self,
+        path: Path,
+        session: Session,
+        synchronized: bool = False,
+        fixed_size: QSize | None = None,
+    ) -> None:
         """Initialize the ImageWidget.
 
         Args:
             path: Path to the image file to display.
             session: Session object for status tracking.
             synchronized: If True, emit signals for zoom/pan synchronization.
+            fixed_size: If provided, constrain display to this uniform size.
         """
         super().__init__()
         self.path = path
         self.session = session
         self.synchronized = synchronized
+        self.fixed_size = fixed_size
 
         # Zoom/pan state
         self.zoom_level = 1.0
         self.pan_offset = QPoint(0, 0)
         self.last_mouse_pos: QPoint | None = None
 
-        # Load full-resolution image
+        # Load full-resolution image (from cache if available, otherwise from disk)
         self.original_pixmap = self.load_full_image()
 
         # Build UI
@@ -60,14 +68,20 @@ class ImageWidget(QWidget):
         self.update_display()
 
     def load_full_image(self) -> QPixmap:
-        """Load full-resolution image from disk with EXIF orientation applied.
+        """Load full-resolution image from cache or disk with EXIF orientation applied.
 
-        Uses PIL to load and apply EXIF orientation, then converts to QPixmap.
-        This ensures images display with correct rotation.
+        First attempts to load from the session's image cache for instant access.
+        Falls back to loading from disk if cache is not available.
 
         Returns:
             QPixmap containing the full-resolution image with correct orientation.
         """
+        # Try to load from cache first
+        cached_pixmap = self.session.get_full_image(self.path)
+        if cached_pixmap is not None:
+            return cached_pixmap
+
+        # Cache miss or not initialized - load from disk
         try:
             # Open image with PIL to handle EXIF orientation
             img = Image.open(self.path)
@@ -122,13 +136,19 @@ class ImageWidget(QWidget):
     def update_display(self) -> None:
         """Update the displayed image based on current zoom and pan state.
 
-        At zoom_level 1.0, fits the image to the widget size while maintaining
-        aspect ratio. At other zoom levels, scales by the zoom factor.
+        At zoom_level 1.0, fits the image to the available size (widget or fixed_size)
+        while maintaining aspect ratio. At other zoom levels, scales by the zoom factor.
+
+        If fixed_size is set, constrains the image to fit within that uniform size,
+        ensuring all images in a grid have the same display dimensions.
         """
+        # Determine the target size to fit within
+        target_size = self.fixed_size if self.fixed_size is not None else self.size()
+
         if self.zoom_level == 1.0:
-            # Fit to widget
+            # Fit to target size
             scaled = self.original_pixmap.scaled(
-                self.size(),
+                target_size,
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
             )
