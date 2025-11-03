@@ -1,17 +1,5 @@
 # Tasks
 
-## Implement Scanner module
-
-Create core/scanner.py with scan_directory() function that finds JPEG files
-non-recursively, filters by extensions (.jpg, .jpeg, .JPG, .JPEG), and sorts
-by filename. This is the first core component needed for finding photos.
-
-## Write Scanner unit tests
-
-Create tests/test_core/test_scanner.py with tests for finding images, filtering
-by extension, sorting, and edge cases like empty directories. Validates the
-Scanner implementation.
-
 ## Implement PhotoStatus enum
 
 Create core/session.py with PhotoStatus enum (UNMARKED, KEEPER, DELETE) to
