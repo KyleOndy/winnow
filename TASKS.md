@@ -21,25 +21,6 @@ photos hiding when filter toggled, close event showing confirmation when
 deletes marked, and actual file deletion on confirmation. Validates Phase 5
 completion.
 
-## Implement progressive thumbnail loading
-
-Add start_loading() method to ThumbnailStrip that loads first 50 thumbnails
-immediately (showing filename placeholders for rest), uses QTimer to load
-remaining in batches of 10 every 100ms, and tracks load_index to resume
-batching. Makes app feel fast.
-
-## Add loading indicators to thumbnails
-
-Update ThumbnailWidget to show filename text while QPixmap is loading,
-replacing with actual image when generated. Provides visual feedback during
-progressive loading.
-
-## Write progressive loading tests
-
-Create performance tests verifying first thumbnails visible < 500ms, all 200
-thumbnails loaded < 5s, UI remaining responsive during loading, and thumbnails
-populating progressively. Validates Phase 6 completion.
-
 ## Implement thumbnail zoom slider
 
 Add functional QSlider to ThumbnailStrip control bar (horizontal, range
