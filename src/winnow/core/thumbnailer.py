@@ -77,10 +77,14 @@ class Thumbnailer:
                 img_bytes = img.tobytes("raw", "RGB")
                 qimage_format = QImage.Format_RGB888
 
+            # Calculate bytes per line (stride) for proper QImage construction
+            bytes_per_line = img.width * len(img.getbands())
+
             qimage = QImage(
                 img_bytes,
                 img.width,
                 img.height,
+                bytes_per_line,
                 qimage_format,
             )
 
