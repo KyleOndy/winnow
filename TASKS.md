@@ -1,20 +1,5 @@
 # Tasks
 
-## Implement Session state management class
-
-Build the Session dataclass in core/session.py with directory, images list,
-keepers/deletes sets, selected list, filter state booleans
-(show_unmarked/keepers/deletes), and thumbnails cache. Include methods:
-get_status(), set_status(), filtered_images(), count_deletes(). This is the
-central state management for the application.
-
-## Write Session unit tests
-
-Create tests/test_core/test_session.py testing status management (marking
-photos, getting status), filtering logic (various filter combinations),
-selection state, and edge cases. Ensures Session state management works
-correctly.
-
 ## Implement Thumbnailer module
 
 Create core/thumbnailer.py with thumbnail generation using Pillow, converting
