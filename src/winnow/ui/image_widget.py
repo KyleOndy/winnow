@@ -6,8 +6,9 @@ plus a status overlay for marking photos as keeper/delete/unmarked.
 
 from pathlib import Path
 
+from PIL import Image, ImageOps
 from PySide6.QtCore import QPoint, Qt, Signal
-from PySide6.QtGui import QMouseEvent, QPixmap, QWheelEvent
+from PySide6.QtGui import QImage, QMouseEvent, QPixmap, QWheelEvent
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from winnow.core.session import PhotoStatus, Session
@@ -59,15 +60,47 @@ class ImageWidget(QWidget):
         self.update_display()
 
     def load_full_image(self) -> QPixmap:
-        """Load full-resolution image from disk.
+        """Load full-resolution image from disk with EXIF orientation applied.
 
-        Uses Qt's QPixmap loader which is optimized for display and faster
-        than PIL for full-resolution images.
+        Uses PIL to load and apply EXIF orientation, then converts to QPixmap.
+        This ensures images display with correct rotation.
 
         Returns:
-            QPixmap containing the full-resolution image.
+            QPixmap containing the full-resolution image with correct orientation.
         """
-        return QPixmap(str(self.path))
+        try:
+            # Open image with PIL to handle EXIF orientation
+            img = Image.open(self.path)
+
+            # Apply EXIF orientation to rotate image correctly
+            img = ImageOps.exif_transpose(img) or img
+
+            # Convert to RGB if needed (handles RGBA, grayscale, etc.)
+            if img.mode not in ("RGB", "RGBA"):
+                img = img.convert("RGB")
+
+            # Convert PIL Image to QPixmap
+            img_bytes = img.tobytes("raw", img.mode)
+
+            # Select appropriate QImage format
+            qimage_format = QImage.Format_RGB888 if img.mode == "RGB" else QImage.Format_RGBA8888
+
+            # Calculate bytes per line
+            bytes_per_line = img.width * len(img.getbands())
+
+            qimage = QImage(
+                img_bytes,
+                img.width,
+                img.height,
+                bytes_per_line,
+                qimage_format,
+            )
+
+            return QPixmap.fromImage(qimage)
+
+        except Exception:
+            # Fallback to Qt's loader if PIL fails
+            return QPixmap(str(self.path))
 
     def setup_ui(self) -> None:
         """Build the widget UI with image label and status overlay."""
@@ -265,6 +298,9 @@ class StatusOverlay(QWidget):
         layout.addWidget(self.btn_delete)
         layout.addWidget(self.btn_clear)
 
+        # Set fixed size for the overlay to ensure background renders correctly
+        self.setFixedSize(110, 40)
+
         # Semi-transparent background with styled buttons
         self.setStyleSheet("""
             StatusOverlay {
@@ -310,12 +346,30 @@ class StatusOverlay(QWidget):
         """
         status = self.session.get_status(self.path)
 
+        # Default button style (white background)
+        default_style = """
+            background-color: white;
+            border: none;
+            border-radius: 3px;
+            font-weight: bold;
+            color: black;
+        """
+
         if status == PhotoStatus.KEEPER:
-            self.btn_keeper.setStyleSheet("background-color: #4CAF50; color: white;")
-            self.btn_delete.setStyleSheet("")
+            self.btn_keeper.setStyleSheet(
+                "background-color: #4CAF50; color: white; border: none; "
+                "border-radius: 3px; font-weight: bold;"
+            )
+            self.btn_delete.setStyleSheet(default_style)
+            self.btn_clear.setStyleSheet(default_style)
         elif status == PhotoStatus.DELETE:
-            self.btn_delete.setStyleSheet("background-color: #F44336; color: white;")
-            self.btn_keeper.setStyleSheet("")
-        else:
-            self.btn_keeper.setStyleSheet("")
-            self.btn_delete.setStyleSheet("")
+            self.btn_delete.setStyleSheet(
+                "background-color: #F44336; color: white; border: none; "
+                "border-radius: 3px; font-weight: bold;"
+            )
+            self.btn_keeper.setStyleSheet(default_style)
+            self.btn_clear.setStyleSheet(default_style)
+        else:  # UNMARKED
+            self.btn_keeper.setStyleSheet(default_style)
+            self.btn_delete.setStyleSheet(default_style)
+            self.btn_clear.setStyleSheet(default_style)

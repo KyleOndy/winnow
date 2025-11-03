@@ -9,6 +9,9 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGridLayout, QLabel, QWidget
 
+from winnow.core.session import Session
+from winnow.ui.image_widget import ImageWidget
+
 
 class ViewingArea(QWidget):
     """Viewing area widget for displaying selected photos.
@@ -19,9 +22,16 @@ class ViewingArea(QWidget):
     - Show multiple photos in synchronized comparison grid
     """
 
-    def __init__(self) -> None:
-        """Initialize the ViewingArea with grid layout and empty state."""
+    def __init__(self, session: Session) -> None:
+        """Initialize the ViewingArea with grid layout and empty state.
+
+        Args:
+            session: Session object for photo state management.
+        """
         super().__init__()
+
+        self.session = session
+        self.current_widget: ImageWidget | None = None
 
         # Grid layout for future single/multi-image display
         layout = QGridLayout(self)
@@ -33,17 +43,40 @@ class ViewingArea(QWidget):
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.empty_label, 0, 0)
 
+    def clear_widgets(self) -> None:
+        """Clear any currently displayed image widgets.
+
+        Removes the widget from the layout and schedules it for deletion.
+        """
+        if self.current_widget is not None:
+            self.layout().removeWidget(self.current_widget)
+            self.current_widget.deleteLater()
+            self.current_widget = None
+
     def set_images(self, paths: list[Path]) -> None:
         """Update the viewing area based on selected photos.
 
-        This is a placeholder stub that shows/hides the empty state label.
-        Future tasks will extend this to create and display ImageWidget instances.
+        Handles three cases:
+        - 0 selected: Shows empty state message
+        - 1 selected: Creates and displays ImageWidget full-screen
+        - 2+ selected: Hides empty state (stub for future comparison mode)
 
         Args:
             paths: List of Path objects for selected images.
                    Empty list shows the empty state message.
         """
+        # Clear any existing widget
+        self.clear_widgets()
+
         if len(paths) == 0:
+            # Show empty state
             self.empty_label.show()
+        elif len(paths) == 1:
+            # Single image: create ImageWidget and display full-screen
+            self.empty_label.hide()
+            widget = ImageWidget(paths[0], self.session, synchronized=False)
+            self.layout().addWidget(widget, 0, 0)
+            self.current_widget = widget
         else:
+            # Multiple images: hide empty state (future comparison mode)
             self.empty_label.hide()

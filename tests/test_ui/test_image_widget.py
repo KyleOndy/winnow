@@ -457,9 +457,10 @@ def test_status_overlay_appearance_unmarked(qapp, portrait_image):
     session.set_status(portrait_image, PhotoStatus.UNMARKED)
     overlay.update_appearance()
 
-    # Check buttons have default (empty) styling
-    assert overlay.btn_keeper.styleSheet() == ""
-    assert overlay.btn_delete.styleSheet() == ""
+    # Check buttons have default white background styling
+    assert "background-color: white" in overlay.btn_keeper.styleSheet()
+    assert "background-color: white" in overlay.btn_delete.styleSheet()
+    assert "background-color: white" in overlay.btn_clear.styleSheet()
 
 
 def test_status_overlay_appearance_updates_on_change(qapp, portrait_image):
@@ -467,27 +468,31 @@ def test_status_overlay_appearance_updates_on_change(qapp, portrait_image):
     session = Session(directory=portrait_image.parent, images=[portrait_image])
     overlay = StatusOverlay(portrait_image, session)
 
-    # Start unmarked
-    assert overlay.btn_keeper.styleSheet() == ""
-    assert overlay.btn_delete.styleSheet() == ""
+    # Start unmarked - should have default white background
+    assert "background-color: white" in overlay.btn_keeper.styleSheet()
+    assert "background-color: white" in overlay.btn_delete.styleSheet()
 
-    # Change to keeper
+    # Change to keeper - keeper highlighted green, others white
     session.set_status(portrait_image, PhotoStatus.KEEPER)
     overlay.update_appearance()
     assert "#4CAF50" in overlay.btn_keeper.styleSheet()
-    assert overlay.btn_delete.styleSheet() == ""
+    assert "background-color: white" in overlay.btn_delete.styleSheet()
+    assert "#4CAF50" not in overlay.btn_delete.styleSheet()
 
-    # Change to delete
+    # Change to delete - delete highlighted red, others white
     session.set_status(portrait_image, PhotoStatus.DELETE)
     overlay.update_appearance()
-    assert overlay.btn_keeper.styleSheet() == ""
+    assert "background-color: white" in overlay.btn_keeper.styleSheet()
     assert "#F44336" in overlay.btn_delete.styleSheet()
+    assert "#F44336" not in overlay.btn_keeper.styleSheet()
 
-    # Clear status
+    # Clear status - all buttons back to white
     session.set_status(portrait_image, PhotoStatus.UNMARKED)
     overlay.update_appearance()
-    assert overlay.btn_keeper.styleSheet() == ""
-    assert overlay.btn_delete.styleSheet() == ""
+    assert "background-color: white" in overlay.btn_keeper.styleSheet()
+    assert "background-color: white" in overlay.btn_delete.styleSheet()
+    assert "#4CAF50" not in overlay.btn_keeper.styleSheet()
+    assert "#F44336" not in overlay.btn_delete.styleSheet()
 
 
 # Integration Tests
@@ -524,7 +529,8 @@ def test_image_widget_with_different_images(qapp, portrait_image, landscape_imag
 
     # Check appearances are independent
     assert "#4CAF50" in widget1.overlay.btn_keeper.styleSheet()
-    assert widget2.overlay.btn_keeper.styleSheet() == ""
+    assert "background-color: white" in widget2.overlay.btn_keeper.styleSheet()
+    assert "#4CAF50" not in widget2.overlay.btn_keeper.styleSheet()
 
 
 def test_image_widget_resize_updates_display(qapp, portrait_image):

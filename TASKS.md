@@ -1,12 +1,5 @@
 # Tasks
 
-## Update ViewingArea for single image display
-
-Modify ViewingArea.set_images() to handle: 0 selected (show empty state), 1
-selected (create ImageWidget and display full screen), clearing previous
-widgets on selection change. Enables single photo viewing. Note: ImageWidget
-and StatusOverlay are already implemented with comprehensive tests.
-
 ## Write single image view integration tests
 
 Extend test_main_window.py with integration tests verifying that selecting a

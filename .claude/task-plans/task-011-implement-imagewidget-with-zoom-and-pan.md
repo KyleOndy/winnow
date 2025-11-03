@@ -13,6 +13,7 @@ the core zoomable image viewer.
 ## Research Findings
 
 **Existing Qt/PySide6 patterns:**
+
 - All UI widgets inherit from Qt classes (QWidget, QLabel, etc.)
 - Use Signal for events, follow Qt naming conventions (wheelEvent, mousePressEvent)
 - Type hints used consistently throughout
@@ -20,28 +21,33 @@ the core zoomable image viewer.
 - PhotoStatus enum for tracking keeper/delete/unmarked states
 
 **Image loading patterns:**
+
 - Thumbnailer uses PIL/Pillow to load and resize images for thumbnails
 - Architecture spec (ARCHITECTURE.md:743) shows full-res loading via `QPixmap(str(path))` which is faster for display
 - QPixmap is the standard display format
 
 **Session pattern:**
+
 - Widgets take `session: Session` as constructor parameter
 - Use `session.get_status()` and `session.set_status()` for state management
 - PhotoStatus enum values: UNMARKED, KEEPER, DELETE
 
 **Existing widget patterns:**
+
 - ThumbnailWidget provides pattern for status-based styling
 - `update_appearance()` method pattern for refreshing visual state
 - Mouse event handlers follow Qt naming (mousePressEvent, wheelEvent, etc.)
 - Signals used for communication between components
 
 **Test fixtures available:**
+
 - `qapp` fixture provides QApplication instance (required for Qt GUI tests)
 - `portrait_image`, `landscape_image`, `square_image` fixtures provide test images
 - Mock objects pattern for parent widgets (see test_thumbnail_widget.py)
 - Tests verify both functionality and visual styling (styleSheet checks)
 
 **Architecture specification:**
+
 - ARCHITECTURE.md lines 688-909 contain detailed spec for ImageWidget
 - Two classes needed: ImageWidget (main viewer) and StatusOverlay (buttons)
 - ImageWidget should emit zoom_changed and pan_changed signals
@@ -51,6 +57,7 @@ the core zoomable image viewer.
 ## Files to Change
 
 ### Create
+
 - `src/winnow/ui/image_widget.py` - Core zoomable image viewer module containing:
   - `ImageWidget`: Main viewer class with zoom/pan functionality and synchronization signals
   - `StatusOverlay`: Semi-transparent button overlay widget for marking keeper/delete
@@ -58,7 +65,9 @@ the core zoomable image viewer.
 ## Implementation Approach
 
 ### 1. Create ImageWidget class
+
 Following ARCHITECTURE.md:688-824 as reference:
+
 - Constructor: `__init__(self, path: Path, session: Session, synchronized: bool = False)`
 - Load full-resolution image using `QPixmap(str(path))` (fast Qt loader)
 - Store state: `zoom_level` (float, 1.0 = fit-to-widget), `pan_offset` (QPoint)
@@ -67,6 +76,7 @@ Following ARCHITECTURE.md:688-824 as reference:
 - Store `synchronized` flag to control signal emission
 
 ### 2. Implement zoom functionality
+
 - `wheelEvent(event: QWheelEvent)` handler:
   - Check event.angleDelta().y() for direction
   - Multiply zoom by 1.1 (scroll up) or 0.9 (scroll down)
@@ -82,6 +92,7 @@ Following ARCHITECTURE.md:688-824 as reference:
   - Emit `zoom_changed` signal if `emit_signal` and `synchronized`
 
 ### 3. Implement pan functionality
+
 - `mousePressEvent(event: QMouseEvent)`:
   - If left button: store `self.last_mouse_pos = event.pos()`
 - `mouseMoveEvent(event: QMouseEvent)`:
@@ -99,7 +110,9 @@ Following ARCHITECTURE.md:688-824 as reference:
   - Emit `pan_changed` signal if `emit_signal` and `synchronized`
 
 ### 4. Create StatusOverlay class
+
 Following ARCHITECTURE.md:826-909:
+
 - Constructor: `__init__(self, path: Path, session: Session)`
 - Create horizontal layout with 3 buttons: K (keeper), D (delete), X (clear)
 - Each button: fixed size (30x30), connected to handler method
@@ -111,6 +124,7 @@ Following ARCHITECTURE.md:826-909:
   - Unmarked: default white background
 
 ### 5. Integrate StatusOverlay into ImageWidget
+
 - In ImageWidget.setup_ui():
   - Create StatusOverlay instance as `self.overlay`
   - Set parent: `self.overlay.setParent(self)`
@@ -121,11 +135,13 @@ Following ARCHITECTURE.md:826-909:
   - Call `self.overlay.update_appearance()` to refresh button highlighting
 
 ### 6. Handle widget resize
+
 - Override `resizeEvent(self, event)`:
   - Call `super().resizeEvent(event)`
   - Call `self.update_display()` to rescale image to new size
 
 ### 7. Module structure
+
 ```python
 # Imports
 from pathlib import Path
@@ -141,15 +157,18 @@ from winnow.core.session import Session, PhotoStatus
 ## Testing Strategy
 
 ### Automated Tests
+
 Create `tests/test_ui/test_image_widget.py` with comprehensive test coverage:
 
 **Initialization tests:**
+
 - Widget loads pixmap successfully
 - Starts at zoom level 1.0
 - StatusOverlay is positioned correctly at (10, 10)
 - Image label is centered
 
 **Zoom tests:**
+
 - Mouse wheel scroll up increases zoom
 - Mouse wheel scroll down decreases zoom
 - Zoom clamps at 0.1x minimum
@@ -157,12 +176,14 @@ Create `tests/test_ui/test_image_widget.py` with comprehensive test coverage:
 - update_display() scales pixmap correctly at various zoom levels
 
 **Pan tests:**
+
 - Mouse press captures start position
 - Mouse drag updates pan offset
 - Mouse release clears tracking
 - Pan only works with left button
 
 **Synchronization tests:**
+
 - zoom_changed signal emitted when synchronized=True
 - zoom_changed NOT emitted when synchronized=False
 - pan_changed signal emitted when synchronized=True
@@ -170,6 +191,7 @@ Create `tests/test_ui/test_image_widget.py` with comprehensive test coverage:
 - set_zoom() and set_pan() work without re-emitting signals
 
 **StatusOverlay tests:**
+
 - Clicking K button marks photo as keeper
 - Clicking D button marks photo as delete
 - Clicking X button clears status (unmarked)
@@ -179,17 +201,21 @@ Create `tests/test_ui/test_image_widget.py` with comprehensive test coverage:
 - Unmarked shows white background
 
 **Resize tests:**
+
 - resizeEvent triggers update_display()
 - Image scales to fit new widget size at 1.0x zoom
 
 **Use existing test fixtures:**
+
 - `qapp` for Qt application context
 - `portrait_image`, `landscape_image`, `square_image` for test images
 - Create Session objects with test images for state management
 - Use QTest utilities for mouse events if available
 
 ### Manual Verification
+
 Will be performed in future task when wired into ViewingArea:
+
 - [ ] Load image and verify full-screen display at 1.0x
 - [ ] Mouse wheel zooms in/out smoothly
 - [ ] Click and drag pans the image
@@ -201,6 +227,7 @@ Will be performed in future task when wired into ViewingArea:
 ## Dependencies
 
 **Uses:**
+
 - `Session` from `winnow.core.session`
 - `PhotoStatus` enum from `winnow.core.session`
 - `Path` from `pathlib`
@@ -210,12 +237,14 @@ Will be performed in future task when wired into ViewingArea:
   - QtGui: QPixmap, QWheelEvent, QMouseEvent
 
 **Affects:**
+
 - None yet (standalone component)
 - Will be integrated by ViewingArea in next task ("Update ViewingArea for single image display")
 
 ## Risks and Unknowns
 
 **Technical Risks:**
+
 - **Performance**: Loading full-resolution images (>50MB) could be slow
   - Mitigation: Qt's QPixmap loader is optimized, and architecture notes this is acceptable for typical photos
 - **Memory**: Keeping full-res pixmaps in memory for multiple images
@@ -226,6 +255,7 @@ Will be performed in future task when wired into ViewingArea:
   - Mitigation: QPixmap.scaled() is hardware-accelerated on most platforms
 
 **Implementation Notes:**
+
 - The update_display() method is critical - it handles both scaling the pixmap and applying pan offset
 - For 1.0x zoom: use `scaled()` with `Qt.KeepAspectRatio` to fit to widget
 - For other zoom levels: scale by `self.original_pixmap.size() * zoom_level`
