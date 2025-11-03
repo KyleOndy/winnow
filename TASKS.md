@@ -1,11 +1,5 @@
 # Tasks
 
-## Create app.py entry point
-
-Implement app.py with main() function that will serve as the application entry
-point. This will handle command-line argument parsing for directory path and
-application initialization.
-
 ## Create __main__.py for module execution
 
 Add __main__.py to enable running the application via `python -m winnow`. This
