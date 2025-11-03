@@ -6,8 +6,14 @@
     flake-utils.url = "github:numtide/flake-utils";
   };
 
-  outputs = { self, nixpkgs, flake-utils }:
-    flake-utils.lib.eachDefaultSystem (system:
+  outputs =
+    {
+      self,
+      nixpkgs,
+      flake-utils,
+    }:
+    flake-utils.lib.eachDefaultSystem (
+      system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
 
@@ -41,13 +47,14 @@
 
         # Development tools
         devTools = with pkgs; [
-          uv                    # Python package manager
-          python311             # Python interpreter
-          ruff                  # Linter and formatter
-          git                   # Version control
+          uv # Python package manager
+          python311 # Python interpreter
+          ruff # Linter and formatter
+          git # Version control
         ];
 
-      in {
+      in
+      {
         # Development shell
         devShells.default = pkgs.mkShell {
           buildInputs = systemDeps ++ devTools;

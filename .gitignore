@@ -16,3 +16,9 @@ venv/
 dist/
 build/
 *.egg-info/
+
+# Nix
+.direnv/
+
+# uv
+uv.lock
