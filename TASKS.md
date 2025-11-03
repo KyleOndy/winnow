@@ -1,23 +1,17 @@
 # Tasks
 
-## Implement status overlay buttons
-
-Add status overlay to ImageWidget with semi-transparent background, three
-buttons (K for keeper, D for delete, X for clear), positioned at top-left (10,
-10), visual feedback for active status, and connection to session.set_status().
-
 ## Update ViewingArea for single image display
 
 Modify ViewingArea.set_images() to handle: 0 selected (show empty state), 1
 selected (create ImageWidget and display full screen), clearing previous
-widgets on selection change. Enables single photo viewing.
+widgets on selection change. Enables single photo viewing. Note: ImageWidget
+and StatusOverlay are already implemented with comprehensive tests.
 
-## Write single image view tests
+## Write single image view integration tests
 
-Create tests/test_ui/test_image_widget.py and extend test_main_window.py with
-tests for single image display, zoom in/out with mouse wheel, pan with
-click-and-drag, and status overlay button functionality. Validates Phase 3
-completion.
+Extend test_main_window.py with integration tests verifying that selecting a
+single thumbnail creates an ImageWidget in ViewingArea, displays full-screen,
+and status overlay buttons work end-to-end. Validates Phase 3 completion.
 
 ## Test status changes update thumbnails
 
