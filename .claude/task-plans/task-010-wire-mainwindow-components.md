@@ -13,6 +13,7 @@ update the viewing area.
 ## Research Findings
 
 **Current Implementation:**
+
 - **ViewingArea** (viewing_area.py:11-33):
   - Has QGridLayout with `empty_label` showing "Select photos from thumbnails below"
   - No `set_images()` method exists yet
@@ -20,7 +21,8 @@ update the viewing area.
 
 - **ThumbnailStrip** (thumbnail_strip.py:118, 202):
   - Has `selection_changed = Signal(list)` defined at line 118
-  - Emits signal with list of Path objects in `handle_thumbnail_click()` at line 202
+  - Emits signal with list of Path objects in
+    `handle_thumbnail_click()` at line 202
   - Already functional and tested (task 008)
 
 - **MainWindow** (main_window.py:57-61):
@@ -29,6 +31,7 @@ update the viewing area.
   - Ready for signal connection
 
 **Testing Patterns:**
+
 - Test file: `tests/test_ui/test_main_window.py`
 - Uses `qapp`, `portrait_image`, `landscape_image` fixtures from conftest.py
 - Test pattern: Create MainWindow, interact with widgets, verify behavior
@@ -68,21 +71,25 @@ update the viewing area.
    - Add method after `__init__` (after line 33)
    - Method signature: `def set_images(self, paths: list[Path]) -> None:`
    - Logic:
+
      ```python
      if len(paths) == 0:
          self.empty_label.show()
      else:
          self.empty_label.hide()
      ```
+
    - Docstring explaining this is a placeholder stub for future extension
    - Type hints required per Kyle's guidelines
 
 2. **Connect signal in MainWindow** (main_window.py)
    - After line 61 (after creating thumbnail_strip), add:
+
      ```python
      # Connect thumbnail selection to viewing area
      self.thumbnail_strip.selection_changed.connect(self.viewing_area.set_images)
      ```
+
    - Place before layout.addWidget calls
 
 3. **Write ViewingArea unit tests** (create test_viewing_area.py)
@@ -108,6 +115,7 @@ update the viewing area.
 ### Automated Tests
 
 **Unit Tests** (`test_viewing_area.py` - new file):
+
 - `test_viewing_area_initial_state` - Label visible on creation
 - `test_viewing_area_set_images_empty_list` - Empty list shows label
 - `test_viewing_area_set_images_single_path` - One path hides label
@@ -115,12 +123,16 @@ update the viewing area.
 - `test_viewing_area_toggle_visibility` - Hide then show works correctly
 
 **Integration Tests** (add to `test_main_window.py`):
-- `test_thumbnail_selection_hides_empty_label` - Click thumbnail → label hidden
-- `test_thumbnail_deselection_shows_empty_label` - Ctrl+click to deselect → label shown
+
+- `test_thumbnail_selection_hides_empty_label` - Click thumbnail,
+  label hidden
+- `test_thumbnail_deselection_shows_empty_label` - Ctrl+click to
+  deselect, label shown
 
 ### Manual Verification
 
-Not needed - comprehensive automated tests cover all behavior. The change is internal wiring only.
+Not needed - comprehensive automated tests cover all behavior.
+The change is internal wiring only.
 
 ## Dependencies
 
@@ -132,6 +144,7 @@ Not needed - comprehensive automated tests cover all behavior. The change is int
 ## Risks and Unknowns
 
 **None identified** - Straightforward implementation:
+
 - Both widgets already exist and are tested
 - Signal already emits correct data type (`list[Path]`)
 - Method signature matches signal signature (PySide6 handles conversion)

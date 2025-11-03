@@ -54,7 +54,7 @@ class MainWindow(QMainWindow):
         layout.setSpacing(0)
 
         # Create and add widgets
-        self.viewing_area = ViewingArea()
+        self.viewing_area = ViewingArea(self.session)
         self.thumbnail_strip = ThumbnailStrip(self.session, self.thumbnailer)
 
         # Connect thumbnail selection to viewing area
