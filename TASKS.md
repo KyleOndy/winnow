@@ -1,12 +1,5 @@
 # Tasks
 
-## Implement ThumbnailStrip with basic layout
-
-Update ThumbnailStrip class in ui/thumbnail_strip.py to add control bar with
-filter button placeholders and zoom slider placeholder, scrollable horizontal
-thumbnail container, and selection_changed signal emission. Replace placeholder
-with functional layout. Start with simple all-at-once thumbnail loading.
-
 ## Implement thumbnail selection handling
 
 Add click handling to ThumbnailStrip for single select (normal click) and

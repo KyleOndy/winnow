@@ -1,0 +1,133 @@
+# Task 7: Implement ThumbnailStrip with basic layout
+
+**Created:** 2025-11-02
+**Status:** IN PROGRESS
+
+## Task Description
+
+Update ThumbnailStrip class in ui/thumbnail_strip.py to add control bar with
+filter button placeholders and zoom slider placeholder, scrollable horizontal
+thumbnail container, and selection_changed signal emission. Replace placeholder
+with functional layout. Start with simple all-at-once thumbnail loading.
+
+## Research Findings
+
+- **ThumbnailWidget already exists** with full status border support
+  (blue=selected, green=keeper, red=delete, gray=unmarked)
+- **Session class** manages all state: images list, selected, status, and
+  thumbnails cache
+- **Thumbnailer** generates QPixmap thumbnails at configurable size
+  (default 150px)
+- **MainWindow** creates session but doesn't yet create Thumbnailer or pass
+  parameters to ThumbnailStrip
+- **Qt patterns:** Using PySide6, layouts (QVBoxLayout, QHBoxLayout),
+  QScrollArea for scrolling
+- **Testing patterns:** pytest with pytest-qt, fixtures in conftest.py
+  (qapp, portrait_image, landscape_image, square_image)
+- **Fixed height:** ThumbnailStrip must be 220px (line 93 in
+  thumbnail_strip.py)
+
+## Files to Change
+
+### Modify
+
+- `src/winnow/ui/thumbnail_strip.py:72-94` - Replace placeholder
+  ThumbnailStrip with functional layout
+- `src/winnow/ui/main_window.py:39,54` - Create Thumbnailer and pass
+  parameters to ThumbnailStrip
+
+### Create
+
+None - all necessary components already exist
+
+## Implementation Approach
+
+1. **Update ThumbnailStrip imports** (thumbnail_strip.py:1-12):
+   - Add: `from PySide6.QtCore import Signal`
+   - Add: `from PySide6.QtWidgets import QScrollArea, QHBoxLayout, QPushButton, QSlider`
+   - Add: `from winnow.core.thumbnailer import Thumbnailer`
+
+2. **Add signal and update constructor** (thumbnail_strip.py:72-94):
+   - Define `selection_changed = Signal(list)` class attribute
+   - Update `__init__(self, session: Session, thumbnailer: Thumbnailer)`
+     signature
+   - Store `self.session` and `self.thumbnailer`
+
+3. **Create control bar** (~40px height):
+   - QHBoxLayout with filter buttons: "Unmarked", "Keepers", "Deletes"
+     (QPushButton, disabled)
+   - Add QSlider (horizontal, range 100-400, default 150, disabled)
+   - Add stretch to right-align zoom slider
+
+4. **Create scrollable thumbnail container** (~180px height):
+   - QScrollArea with horizontal scroll policy
+   - Container QWidget with QHBoxLayout inside scroll area
+   - Left-aligned layout
+
+5. **Generate and display thumbnails:**
+   - Loop through `session.images`
+   - Generate: `pixmap = thumbnailer.generate(path)`
+   - Cache: `session.thumbnails[path] = pixmap`
+   - Create: `widget = ThumbnailWidget(pixmap, path, session)`
+   - Add widget to container layout
+   - Add stretch at end to prevent spreading
+
+6. **Update MainWindow** (main_window.py):
+   - Import Thumbnailer
+   - Create `self.thumbnailer = Thumbnailer()` after session init (line 39)
+   - Change line 54: `ThumbnailStrip(self.session, self.thumbnailer)`
+
+## Testing Strategy
+
+**Unit tests to add to `tests/test_ui/test_main_window.py`:**
+
+- `test_thumbnail_strip_displays_thumbnails()` - Verify ThumbnailStrip
+  contains ThumbnailWidget instances for each image
+- `test_thumbnail_strip_has_control_bar()` - Verify filter buttons and zoom
+  slider exist
+- `test_thumbnail_strip_caches_thumbnails()` - Verify session.thumbnails is
+  populated
+- `test_thumbnail_strip_horizontal_scroll()` - Verify scroll area is
+  horizontal only
+
+**Test approach:**
+
+- Use existing fixtures (qapp, tmp_path, portrait_image, landscape_image)
+- Create MainWindow with test directory containing sample images
+- Access `window.thumbnail_strip` to verify components
+- Use Qt's findChildren() to locate buttons, slider, scroll area
+- Check session.thumbnails dict for cached pixmaps
+
+## Dependencies
+
+**Uses:**
+
+- `Session` (core/session.py) - images list, thumbnails cache
+- `Thumbnailer` (core/thumbnailer.py) - generate() method
+- `ThumbnailWidget` (same file) - displays thumbnails with borders
+- Qt classes: Signal, QScrollArea, QHBoxLayout, QVBoxLayout, QPushButton,
+  QSlider
+
+**Affects:**
+
+- `MainWindow.__init__()` - needs to create Thumbnailer and pass parameters
+- Future tasks will connect selection_changed signal to ViewingArea
+
+## Risks and Considerations
+
+1. **Performance:** All-at-once loading may be slow for 200+ photos
+   - Mitigation: Task explicitly says "simple all-at-once" - progressive
+     loading is Phase 6
+   - Typical 200 thumbnails ~4 seconds (20ms each)
+
+2. **Memory:** All thumbnails in memory simultaneously
+   - 150px thumbnails ~30KB each
+   - 300 photos ~9MB - acceptable for desktop app
+
+3. **UI Responsiveness:** Main thread blocks during thumbnail generation
+   - Accept for now - progressive loading task will fix this
+   - Initial implementation prioritizes simplicity
+
+---
+
+Generated by /task:plan

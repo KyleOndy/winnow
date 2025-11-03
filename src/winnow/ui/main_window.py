@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
 
 from winnow.core.scanner import scan_directory
 from winnow.core.session import Session
+from winnow.core.thumbnailer import Thumbnailer
 from winnow.ui.thumbnail_strip import ThumbnailStrip
 from winnow.ui.viewing_area import ViewingArea
 
@@ -38,6 +39,9 @@ class MainWindow(QMainWindow):
         images = scan_directory(directory)
         self.session = Session(directory=directory, images=images)
 
+        # Create thumbnailer for generating thumbnails
+        self.thumbnailer = Thumbnailer()
+
         # Set window properties
         self.setWindowTitle(f"Winnow - {directory.name}")
         self.resize(1200, 800)
@@ -49,9 +53,9 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
-        # Create and add placeholder widgets
+        # Create and add widgets
         self.viewing_area = ViewingArea()
-        self.thumbnail_strip = ThumbnailStrip()
+        self.thumbnail_strip = ThumbnailStrip(self.session, self.thumbnailer)
 
         layout.addWidget(self.viewing_area)
         layout.addWidget(self.thumbnail_strip)

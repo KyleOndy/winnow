@@ -10,6 +10,7 @@ Create ThumbnailWidget class in ui/thumbnail_strip.py that displays QPixmap from
 ## Research Findings
 
 **Existing patterns discovered:**
+
 - Widget structure: Simple QWidget subclasses in `src/winnow/ui/`
 - Session cache: `session.thumbnails` dict maps `Path → QPixmap`
 - Status tracking: `session.get_status(path)` returns `PhotoStatus` enum
@@ -18,6 +19,7 @@ Create ThumbnailWidget class in ui/thumbnail_strip.py that displays QPixmap from
 - Testing: Uses `qapp` fixture, pytest-qt, descriptive test names
 
 **Key files identified:**
+
 - `src/winnow/core/session.py:14-26` - PhotoStatus enum (UNMARKED, KEEPER, DELETE)
 - `src/winnow/core/session.py:52-53` - Session.thumbnails cache and selected list
 - `src/winnow/ui/thumbnail_strip.py` - Target file, currently has placeholder ThumbnailStrip class
@@ -25,9 +27,11 @@ Create ThumbnailWidget class in ui/thumbnail_strip.py that displays QPixmap from
 ## Files to Change
 
 ### Modify
+
 - `src/winnow/ui/thumbnail_strip.py` - Add ThumbnailWidget class before ThumbnailStrip class
 
 ### Create
+
 - `tests/test_ui/test_thumbnail_widget.py` - Unit tests for ThumbnailWidget
 
 ## Implementation Approach
@@ -35,6 +39,7 @@ Create ThumbnailWidget class in ui/thumbnail_strip.py that displays QPixmap from
 **1. Create ThumbnailWidget class in `src/winnow/ui/thumbnail_strip.py`**
 
 The widget will:
+
 - Inherit from QLabel (since we're just displaying a QPixmap with a border)
 - Accept `pixmap: QPixmap`, `path: Path`, and `session: Session` in `__init__`
 - Store path and session reference
@@ -43,12 +48,14 @@ The widget will:
 **2. Implement border styling with `update_appearance()` method**
 
 Border colors/widths based on priority:
+
 1. **Selected** (highest priority): blue 3px solid border
 2. **Keeper**: green 2px solid border
 3. **Delete**: red 2px solid border
 4. **Unmarked** (default): gray 1px solid border
 
 Logic:
+
 ```python
 if self.path in self.session.selected:
     style = "border: 3px solid #2196F3;"  # Blue
@@ -63,10 +70,12 @@ else:
 Use Material Design colors for consistency with Qt conventions.
 
 **3. Set the pixmap**
+
 - Call `self.setPixmap(pixmap)` to display the thumbnail
 - Set fixed size to match pixmap dimensions for consistent layout
 
 **4. Add public method to refresh appearance**
+
 - `update_appearance()` - public method to refresh borders when status/selection changes
 - This will be called by ThumbnailStrip when session state changes
 
@@ -89,6 +98,7 @@ Use Material Design colors for consistency with Qt conventions.
    - Verify widget size matches pixmap dimensions
 
 **Test approach:**
+
 - Use `qapp` fixture for QApplication
 - Use test fixtures (portrait_image, landscape_image) from conftest.py
 - Create Session instances with test data
@@ -103,11 +113,13 @@ Use Material Design colors for consistency with Qt conventions.
 ## Risks and Unknowns
 
 **Technical considerations:**
+
 - Border width affects widget size - need consistent sizing
 - Selected state takes priority over status (blue always wins)
 - Widget needs manual refresh via `update_appearance()` - caller's responsibility
 
 **Design decisions:**
+
 - Using Material Design colors (#2196F3 blue, #4CAF50 green, #F44336 red, #757575 gray)
 - QLabel is simpler than QWidget + custom paintEvent
 - Border CSS is cleaner than QPainter drawing
