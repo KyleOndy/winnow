@@ -10,6 +10,7 @@ Create core/thumbnailer.py with thumbnail generation using Pillow, converting to
 ## Research Findings
 
 **Architecture specification found** in ARCHITECTURE.md:154-203 showing complete Thumbnailer implementation:
+
 - Class with `__init__(size: int = 150)`
 - `generate(image_path: Path) -> QPixmap` method for thumbnail creation
 - `set_size(size: int)` method for zoom feature
@@ -17,12 +18,14 @@ Create core/thumbnailer.py with thumbnail generation using Pillow, converting to
 - Error handling returns blank pixmap
 
 **Code patterns** from existing modules:
+
 - Module-level docstrings with clear descriptions (scanner.py:1-5)
 - Type hints using Python 3.11+ syntax (session.py throughout)
 - Comprehensive docstrings for all public APIs (scanner.py:11-30, session.py:55-68)
 - Clean, focused implementations
 
 **Testing patterns** from test_scanner.py:
+
 - pytest with descriptive test function names
 - Each test has docstring explaining what it tests
 - Uses fixtures like `tmp_path` for file operations
@@ -30,6 +33,7 @@ Create core/thumbnailer.py with thumbnail generation using Pillow, converting to
 - Note: Testing is a separate task per TASKS.md:9-12
 
 **Dependencies available**:
+
 - Pillow 12.0.0 ✓
 - PySide6 6.10.0 ✓
 - pytest 8.4.2 with pytest-qt 4.5.0 ✓
@@ -37,9 +41,11 @@ Create core/thumbnailer.py with thumbnail generation using Pillow, converting to
 ## Files to Change
 
 ### Create
+
 - `src/winnow/core/thumbnailer.py` - New module containing Thumbnailer class for generating Qt-compatible thumbnails from JPEG images using Pillow
 
 ### Modify
+
 - None (standalone module creation)
 
 ## Implementation Approach
@@ -76,6 +82,7 @@ Create core/thumbnailer.py with thumbnail generation using Pillow, converting to
 ## Testing Strategy
 
 Per TASKS.md:9-12, testing is deferred to next task "Write Thumbnailer unit tests". This separation makes sense because:
+
 - Keeps this task focused on implementation
 - Next task will test both basic functionality and integration with Session
 - Testing will cover: thumbnail generation, size handling, aspect ratio preservation, QPixmap conversion, error cases (corrupt images)
@@ -83,6 +90,7 @@ Per TASKS.md:9-12, testing is deferred to next task "Write Thumbnailer unit test
 ## Dependencies
 
 **Uses**:
+
 - `pathlib.Path` - Standard library for file paths
 - `PIL.Image` - Pillow 12.0.0 for image manipulation
 - `PySide6.QtGui.QPixmap` - Qt pixmap for display
@@ -90,21 +98,25 @@ Per TASKS.md:9-12, testing is deferred to next task "Write Thumbnailer unit test
 - `PySide6.QtCore.Qt` - Qt constants (if needed)
 
 **Affects**:
+
 - Will be imported by `ui/thumbnail_strip.py` (future task)
 - Thumbnails stored in `Session.thumbnails` dict (session.py:53)
 
 ## Risks and Considerations
 
 **Image format handling**: The ARCHITECTURE.md shows conditional logic for RGB vs RGBA format detection. Need to ensure QImage format selection works correctly:
+
 - RGB images → `QImage.Format_RGB888`
 - RGBA images → `QImage.Format_RGBA8888`
 
 **Performance target**: Aiming for ~20ms per thumbnail. Factors:
+
 - LANCZOS resampling is high-quality but slower than nearest-neighbor
 - PIL → Qt conversion has overhead from bytes serialization
 - Should be acceptable for progressive loading strategy
 
 **Error handling**: Returns blank pixmap on any error. Could be enhanced later to:
+
 - Log specific error messages
 - Return different placeholder for different error types
 - But for MVP, simple blank pixmap is sufficient
@@ -120,6 +132,7 @@ None - ready to implement. The specification in ARCHITECTURE.md is complete and 
 ✅ Successfully implemented Thumbnailer class in `src/winnow/core/thumbnailer.py`
 
 **Implementation highlights**:
+
 - Complete Thumbnailer class with all required methods
 - Configurable thumbnail size (default 150px)
 - High-quality LANCZOS resampling for image downscaling
@@ -130,12 +143,14 @@ None - ready to implement. The specification in ARCHITECTURE.md is complete and 
 - Type hints throughout
 
 **Code quality**:
+
 - ✓ All ruff checks passed
 - ✓ Code formatting verified
 - ✓ All existing tests still pass (36/36)
 - ✓ Manual verification with Qt application context successful
 
 **Key implementation details**:
+
 - Used `Image.Resampling.LANCZOS` for high-quality thumbnails
 - Added mode conversion for non-RGB/RGBA images to ensure compatibility
 - Error handling catches all exceptions and returns consistent blank pixmap

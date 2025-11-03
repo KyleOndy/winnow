@@ -1,11 +1,5 @@
 # Tasks
 
-## Write Thumbnailer unit tests
-
-Create tests/test_core/test_thumbnailer.py testing thumbnail generation, size
-handling, aspect ratio preservation, QPixmap conversion, and error cases like
-corrupt images. Validates thumbnail generation.
-
 ## Create test fixtures for sample images
 
 Set up tests/fixtures directory with small sample JPEG images (portrait,
