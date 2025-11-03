@@ -1,18 +1,11 @@
 # Tasks
 
-## Implement ThumbnailWidget with status borders
-
-Create ThumbnailWidget class in ui/thumbnail_strip.py that displays QPixmap
-from session cache with color-coded borders: blue (3px) for selected, green
-(2px) for keeper, red (2px) for delete, gray (1px) for unmarked. The widget
-updates border on selection/status changes.
-
 ## Implement ThumbnailStrip with basic layout
 
-Create ui/thumbnail_strip.py with fixed height (220px), control bar containing
+Update ThumbnailStrip class in ui/thumbnail_strip.py to add control bar with
 filter button placeholders and zoom slider placeholder, scrollable horizontal
-thumbnail container, and selection_changed signal emission. Start with simple
-all-at-once thumbnail loading.
+thumbnail container, and selection_changed signal emission. Replace placeholder
+with functional layout. Start with simple all-at-once thumbnail loading.
 
 ## Implement thumbnail selection handling
 
@@ -22,9 +15,9 @@ selection_changed signal. This enables basic photo selection.
 
 ## Implement ViewingArea empty state
 
-Create ui/viewing_area.py with QWidget containing grid layout and initial empty
-state message "Select photos from thumbnails below". This provides the top
-viewing area skeleton.
+Update ui/viewing_area.py to add grid layout and initial empty state message
+"Select photos from thumbnails below". Replace the placeholder with functional
+empty state display.
 
 ## Wire MainWindow components together
 
@@ -34,9 +27,9 @@ basic signal flow.
 
 ## Write basic UI integration tests
 
-Create tests/test_ui/test_main_window.py with pytest-qt tests for window
-opening, thumbnails displaying, selection changes (single and multi), and
-session state updates on selection. Validates Phase 2 completion.
+Extend tests/test_ui/test_main_window.py with pytest-qt tests for thumbnails
+displaying, selection changes (single and multi), and session state updates on
+selection. Validates Phase 2 completion.
 
 ## Implement ImageWidget with zoom and pan
 
