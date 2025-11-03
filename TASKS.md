@@ -1,12 +1,5 @@
 # Tasks
 
-## Implement ImageWidget with zoom and pan
-
-Create ui/image_widget.py that loads full-resolution QPixmap, displays in
-QLabel with scaling, handles mouse wheel zoom (range 0.1x to 10x),
-click-and-drag pan, fit-to-widget at 1.0x, and smooth 60fps updates. This is
-the core zoomable image viewer.
-
 ## Implement status overlay buttons
 
 Add status overlay to ImageWidget with semi-transparent background, three

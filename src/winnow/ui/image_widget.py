@@ -1,0 +1,321 @@
+"""ImageWidget module for displaying zoomable/pannable photos with status overlay.
+
+This module provides the core image viewing functionality with zoom and pan controls,
+plus a status overlay for marking photos as keeper/delete/unmarked.
+"""
+
+from pathlib import Path
+
+from PySide6.QtCore import QPoint, Qt, Signal
+from PySide6.QtGui import QMouseEvent, QPixmap, QWheelEvent
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+
+from winnow.core.session import PhotoStatus, Session
+
+
+class ImageWidget(QWidget):
+    """Zoomable/pannable image viewer with status overlay.
+
+    Displays a full-resolution image with mouse wheel zoom (0.1x to 10x range)
+    and click-and-drag pan functionality. At 1.0x zoom, the image fits the widget
+    while maintaining aspect ratio.
+
+    When synchronized=True, emits zoom_changed and pan_changed signals for
+    coordinating multiple viewers in comparison mode.
+
+    Signals:
+        zoom_changed(float): Emitted when zoom level changes (if synchronized)
+        pan_changed(int, int): Emitted when pan offset changes (if synchronized)
+    """
+
+    zoom_changed = Signal(float)
+    pan_changed = Signal(int, int)
+
+    def __init__(self, path: Path, session: Session, synchronized: bool = False) -> None:
+        """Initialize the ImageWidget.
+
+        Args:
+            path: Path to the image file to display.
+            session: Session object for status tracking.
+            synchronized: If True, emit signals for zoom/pan synchronization.
+        """
+        super().__init__()
+        self.path = path
+        self.session = session
+        self.synchronized = synchronized
+
+        # Zoom/pan state
+        self.zoom_level = 1.0
+        self.pan_offset = QPoint(0, 0)
+        self.last_mouse_pos: QPoint | None = None
+
+        # Load full-resolution image
+        self.original_pixmap = self.load_full_image()
+
+        # Build UI
+        self.setup_ui()
+
+        # Initial display
+        self.update_display()
+
+    def load_full_image(self) -> QPixmap:
+        """Load full-resolution image from disk.
+
+        Uses Qt's QPixmap loader which is optimized for display and faster
+        than PIL for full-resolution images.
+
+        Returns:
+            QPixmap containing the full-resolution image.
+        """
+        return QPixmap(str(self.path))
+
+    def setup_ui(self) -> None:
+        """Build the widget UI with image label and status overlay."""
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+
+        # Image display label
+        self.image_label = QLabel()
+        self.image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.image_label)
+
+        # Status overlay (positioned at top-left)
+        self.overlay = StatusOverlay(self.path, self.session)
+        self.overlay.setParent(self)
+        self.overlay.move(10, 10)
+        self.overlay.raise_()
+        self.overlay.status_changed.connect(self.on_status_changed)
+
+    def update_display(self) -> None:
+        """Update the displayed image based on current zoom and pan state.
+
+        At zoom_level 1.0, fits the image to the widget size while maintaining
+        aspect ratio. At other zoom levels, scales by the zoom factor.
+        """
+        if self.zoom_level == 1.0:
+            # Fit to widget
+            scaled = self.original_pixmap.scaled(
+                self.size(),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        else:
+            # Zoomed view - scale by zoom factor
+            new_size = self.original_pixmap.size() * self.zoom_level
+            scaled = self.original_pixmap.scaled(
+                new_size,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+
+        self.image_label.setPixmap(scaled)
+
+    def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802
+        """Handle mouse wheel for zoom.
+
+        Scroll up zooms in (multiply by 1.1), scroll down zooms out (multiply by 0.9).
+        Zoom is clamped to the range [0.1, 10.0].
+
+        Args:
+            event: The wheel event containing scroll direction.
+        """
+        # Determine zoom direction
+        delta = event.angleDelta().y()
+        zoom_factor = 1.1 if delta > 0 else 0.9
+
+        # Calculate new zoom level
+        new_zoom = self.zoom_level * zoom_factor
+        new_zoom = max(0.1, min(10.0, new_zoom))  # Clamp to 0.1x - 10x
+
+        self.set_zoom(new_zoom, emit_signal=True)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        """Start panning on left button press.
+
+        Args:
+            event: The mouse event containing button and position info.
+        """
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.last_mouse_pos = event.pos()
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        """Handle panning during mouse drag.
+
+        Args:
+            event: The mouse event containing current position.
+        """
+        if self.last_mouse_pos is not None:
+            delta = event.pos() - self.last_mouse_pos
+            self.pan_offset += delta
+            self.last_mouse_pos = event.pos()
+
+            if self.synchronized:
+                self.pan_changed.emit(self.pan_offset.x(), self.pan_offset.y())
+
+            self.update_display()
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        """Stop panning on left button release.
+
+        Args:
+            event: The mouse event containing button info.
+        """
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.last_mouse_pos = None
+
+    def set_zoom(self, zoom_level: float, emit_signal: bool = True) -> None:
+        """Set zoom level programmatically.
+
+        Used for synchronization - allows setting zoom without re-emitting signals.
+
+        Args:
+            zoom_level: New zoom level (0.1 to 10.0).
+            emit_signal: If True, emit zoom_changed signal (if synchronized).
+        """
+        self.zoom_level = zoom_level
+        self.update_display()
+
+        if emit_signal and self.synchronized:
+            self.zoom_changed.emit(zoom_level)
+
+    def set_pan(self, offset_x: int, offset_y: int, emit_signal: bool = True) -> None:
+        """Set pan offset programmatically.
+
+        Used for synchronization - allows setting pan without re-emitting signals.
+
+        Args:
+            offset_x: Horizontal pan offset in pixels.
+            offset_y: Vertical pan offset in pixels.
+            emit_signal: If True, emit pan_changed signal (if synchronized).
+        """
+        self.pan_offset = QPoint(offset_x, offset_y)
+        self.update_display()
+
+        if emit_signal and self.synchronized:
+            self.pan_changed.emit(offset_x, offset_y)
+
+    def on_status_changed(self) -> None:
+        """Handle status change from overlay buttons.
+
+        Updates the overlay appearance to reflect the new status.
+        """
+        self.overlay.update_appearance()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802, ANN001
+        """Handle widget resize.
+
+        Updates display to fit the new widget size.
+
+        Args:
+            event: The resize event.
+        """
+        super().resizeEvent(event)
+        self.update_display()
+
+
+class StatusOverlay(QWidget):
+    """Semi-transparent overlay widget with status marking buttons.
+
+    Displays three buttons (K=keeper, D=delete, X=clear) in the top-left corner
+    of the image for quick status marking. The active button is highlighted
+    with a colored background.
+
+    Signals:
+        status_changed(): Emitted when the photo status changes.
+    """
+
+    status_changed = Signal()
+
+    def __init__(self, path: Path, session: Session) -> None:
+        """Initialize the StatusOverlay.
+
+        Args:
+            path: Path to the photo this overlay controls.
+            session: Session object for status tracking.
+        """
+        super().__init__()
+        self.path = path
+        self.session = session
+
+        self.setup_ui()
+        self.update_appearance()
+
+    def setup_ui(self) -> None:
+        """Build the overlay UI with three status buttons."""
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(5, 5, 5, 5)
+        layout.setSpacing(5)
+
+        # Keeper button
+        self.btn_keeper = QPushButton("K")
+        self.btn_keeper.setFixedSize(30, 30)
+        self.btn_keeper.clicked.connect(self.mark_keeper)
+
+        # Delete button
+        self.btn_delete = QPushButton("D")
+        self.btn_delete.setFixedSize(30, 30)
+        self.btn_delete.clicked.connect(self.mark_delete)
+
+        # Clear button
+        self.btn_clear = QPushButton("X")
+        self.btn_clear.setFixedSize(30, 30)
+        self.btn_clear.clicked.connect(self.clear_status)
+
+        layout.addWidget(self.btn_keeper)
+        layout.addWidget(self.btn_delete)
+        layout.addWidget(self.btn_clear)
+
+        # Semi-transparent background with styled buttons
+        self.setStyleSheet("""
+            StatusOverlay {
+                background-color: rgba(0, 0, 0, 150);
+                border-radius: 5px;
+            }
+            QPushButton {
+                background-color: white;
+                border: none;
+                border-radius: 3px;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background-color: #f0f0f0;
+            }
+        """)
+
+    def mark_keeper(self) -> None:
+        """Mark photo as keeper."""
+        self.session.set_status(self.path, PhotoStatus.KEEPER)
+        self.status_changed.emit()
+        self.update_appearance()
+
+    def mark_delete(self) -> None:
+        """Mark photo as delete."""
+        self.session.set_status(self.path, PhotoStatus.DELETE)
+        self.status_changed.emit()
+        self.update_appearance()
+
+    def clear_status(self) -> None:
+        """Clear status (set to unmarked)."""
+        self.session.set_status(self.path, PhotoStatus.UNMARKED)
+        self.status_changed.emit()
+        self.update_appearance()
+
+    def update_appearance(self) -> None:
+        """Update button appearance based on current photo status.
+
+        Highlights the active button with a colored background:
+        - Keeper: green (#4CAF50)
+        - Delete: red (#F44336)
+        - Unmarked: default white
+        """
+        status = self.session.get_status(self.path)
+
+        if status == PhotoStatus.KEEPER:
+            self.btn_keeper.setStyleSheet("background-color: #4CAF50; color: white;")
+            self.btn_delete.setStyleSheet("")
+        elif status == PhotoStatus.DELETE:
+            self.btn_delete.setStyleSheet("background-color: #F44336; color: white;")
+            self.btn_keeper.setStyleSheet("")
+        else:
+            self.btn_keeper.setStyleSheet("")
+            self.btn_delete.setStyleSheet("")
