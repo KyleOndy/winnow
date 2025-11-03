@@ -227,12 +227,6 @@ class ThumbnailStrip(QWidget):
         control_layout.addWidget(keepers_btn)
         control_layout.addWidget(deletes_btn)
 
-        # Photo count label
-        photo_count = len(self.session.images)
-        photo_text = "photo" if photo_count == 1 else "photos"
-        count_label = QLabel(f"{photo_count} {photo_text}")
-        control_layout.addWidget(count_label)
-
         # Selection indicator label (e.g., "34/113" or "34/113 · 3 selected")
         self.selection_indicator = QLabel()
         self.selection_indicator.hide()  # Hidden until selection is made
