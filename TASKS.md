@@ -1,11 +1,5 @@
 # Tasks
 
-## Configure pyproject.toml
-
-Set up pyproject.toml with project metadata, dependencies (PySide6, Pillow),
-and tool configurations for ruff, pytest, and pytest-cov. This defines the
-project structure and development tooling.
-
 ## Verify Nix development environment
 
 Confirm that flake.nix provides all required dependencies: Python 3.11,
