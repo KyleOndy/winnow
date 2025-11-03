@@ -158,9 +158,19 @@ def test_thumbnail_strip_has_control_bar(qapp, tmp_path):
     assert "Keepers" in button_texts
     assert "Deletes" in button_texts
 
-    # Verify buttons are disabled (placeholders)
+    # Verify buttons are enabled and checkable
     for btn in buttons:
-        assert not btn.isEnabled()
+        assert btn.isEnabled()
+        assert btn.isCheckable()
+
+    # Verify initial checked states match session defaults
+    unmarked_btn = next(btn for btn in buttons if btn.text() == "Unmarked")
+    keepers_btn = next(btn for btn in buttons if btn.text() == "Keepers")
+    deletes_btn = next(btn for btn in buttons if btn.text() == "Deletes")
+
+    assert unmarked_btn.isChecked()  # Should be checked (show unmarked by default)
+    assert keepers_btn.isChecked()  # Should be checked (show keepers by default)
+    assert not deletes_btn.isChecked()  # Should be unchecked (hide deletes by default)
 
     # Verify we have a zoom slider
     assert len(sliders) == 1
@@ -169,6 +179,104 @@ def test_thumbnail_strip_has_control_bar(qapp, tmp_path):
     assert slider.maximum() == 400
     assert slider.value() == 150
     assert not slider.isEnabled()
+
+
+def test_filter_buttons_update_session_state(qapp, tmp_path):
+    """Test filter buttons update session show_* flags when toggled."""
+    test_dir = tmp_path / "photos"
+    test_dir.mkdir()
+    (test_dir / "photo1.jpg").touch()
+    (test_dir / "photo2.jpg").touch()
+
+    window = MainWindow(test_dir)
+    session = window.session
+    strip = window.thumbnail_strip
+
+    # Verify initial state matches session defaults
+    assert session.show_unmarked is True
+    assert session.show_keepers is True
+    assert session.show_deletes is False
+
+    # Click unmarked button to toggle it off
+    strip.unmarked_btn.click()
+    assert session.show_unmarked is False
+    assert not strip.unmarked_btn.isChecked()
+
+    # Click unmarked button again to toggle it back on
+    strip.unmarked_btn.click()
+    assert session.show_unmarked is True
+    assert strip.unmarked_btn.isChecked()
+
+    # Click keepers button to toggle it off
+    strip.keepers_btn.click()
+    assert session.show_keepers is False
+    assert not strip.keepers_btn.isChecked()
+
+    # Click keepers button again to toggle it back on
+    strip.keepers_btn.click()
+    assert session.show_keepers is True
+    assert strip.keepers_btn.isChecked()
+
+    # Click deletes button to toggle it on (starts unchecked)
+    strip.deletes_btn.click()
+    assert session.show_deletes is True
+    assert strip.deletes_btn.isChecked()
+
+    # Click deletes button again to toggle it back off
+    strip.deletes_btn.click()
+    assert session.show_deletes is False
+    assert not strip.deletes_btn.isChecked()
+
+
+def test_filter_buttons_emit_signal(qapp, tmp_path, qtbot):
+    """Test filter buttons emit filter_changed signal when clicked."""
+    test_dir = tmp_path / "photos"
+    test_dir.mkdir()
+    (test_dir / "photo1.jpg").touch()
+
+    window = MainWindow(test_dir)
+    strip = window.thumbnail_strip
+
+    # Test unmarked button emits signal
+    with qtbot.waitSignal(strip.filter_changed, timeout=1000):
+        strip.unmarked_btn.click()
+
+    # Test keepers button emits signal
+    with qtbot.waitSignal(strip.filter_changed, timeout=1000):
+        strip.keepers_btn.click()
+
+    # Test deletes button emits signal
+    with qtbot.waitSignal(strip.filter_changed, timeout=1000):
+        strip.deletes_btn.click()
+
+
+def test_filter_buttons_independent_state(qapp, tmp_path):
+    """Test that filter buttons maintain independent state."""
+    test_dir = tmp_path / "photos"
+    test_dir.mkdir()
+    (test_dir / "photo1.jpg").touch()
+
+    window = MainWindow(test_dir)
+    session = window.session
+    strip = window.thumbnail_strip
+
+    # Toggle unmarked off, verify others unchanged
+    strip.unmarked_btn.click()
+    assert session.show_unmarked is False
+    assert session.show_keepers is True
+    assert session.show_deletes is False
+
+    # Toggle keepers off, verify others unchanged
+    strip.keepers_btn.click()
+    assert session.show_unmarked is False
+    assert session.show_keepers is False
+    assert session.show_deletes is False
+
+    # Toggle deletes on, verify others unchanged
+    strip.deletes_btn.click()
+    assert session.show_unmarked is False
+    assert session.show_keepers is False
+    assert session.show_deletes is True
 
 
 def test_thumbnail_strip_caches_thumbnails(qapp, portrait_image, landscape_image):

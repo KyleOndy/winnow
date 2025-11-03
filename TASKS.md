@@ -1,11 +1,5 @@
 # Tasks
 
-## Wire filter buttons to session state
-
-Connect filter button toggles in ThumbnailStrip to update
-session.show_unmarked/keepers/deletes booleans and emit filter_changed signal.
-This enables filter state tracking.
-
 ## Implement filtered thumbnail display
 
 Add refresh_thumbnails() method to ThumbnailStrip that clears existing widgets,

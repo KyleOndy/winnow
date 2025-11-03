@@ -19,7 +19,7 @@ def test_session_initialization(tmp_path):
     assert len(session.selected) == 0
     assert session.show_unmarked is True
     assert session.show_keepers is True
-    assert session.show_deletes is True
+    assert session.show_deletes is False  # Hide deletes by default
     assert len(session.thumbnails) == 0
 
 
@@ -130,6 +130,9 @@ def test_filtered_images_all_shown(tmp_path):
     session.set_status(photo2, PhotoStatus.DELETE)
     # photo3 remains unmarked
 
+    # Enable all filters to see all photos
+    session.show_deletes = True
+
     result = session.filtered_images()
 
     assert result == images
@@ -149,6 +152,7 @@ def test_filtered_images_hide_unmarked(tmp_path):
     # photo3 remains unmarked
 
     session.show_unmarked = False
+    session.show_deletes = True  # Enable to see deleted photos
 
     result = session.filtered_images()
 
@@ -169,6 +173,7 @@ def test_filtered_images_hide_keepers(tmp_path):
     # photo3 remains unmarked
 
     session.show_keepers = False
+    session.show_deletes = True  # Enable to see deleted photos
 
     result = session.filtered_images()
 
@@ -230,6 +235,7 @@ def test_filtered_images_show_only_deletes(tmp_path):
 
     session.show_unmarked = False
     session.show_keepers = False
+    session.show_deletes = True  # Enable to see deleted photos
 
     result = session.filtered_images()
 

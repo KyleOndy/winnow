@@ -49,7 +49,7 @@ class Session:
     # Filter state
     show_unmarked: bool = True
     show_keepers: bool = True
-    show_deletes: bool = True
+    show_deletes: bool = False  # Hide deleted photos by default
 
     # Thumbnail cache (in-memory only)
     thumbnails: dict[Path, QPixmap] = field(default_factory=dict)

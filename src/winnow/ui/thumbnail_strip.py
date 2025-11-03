@@ -116,6 +116,8 @@ class ThumbnailStrip(QWidget):
 
     # Signal emitted when selection changes (list of selected Paths)
     selection_changed = Signal(list)
+    # Signal emitted when filter buttons are toggled
+    filter_changed = Signal()
 
     def __init__(self, session: Session, thumbnailer: Thumbnailer) -> None:
         """Initialize the ThumbnailStrip with session and thumbnailer.
@@ -215,17 +217,25 @@ class ThumbnailStrip(QWidget):
         control_layout = QHBoxLayout(control_widget)
         control_layout.setContentsMargins(10, 5, 10, 5)
 
-        # Filter buttons (disabled placeholders - will be functional in future task)
-        unmarked_btn = QPushButton("Unmarked")
-        unmarked_btn.setEnabled(False)
-        keepers_btn = QPushButton("Keepers")
-        keepers_btn.setEnabled(False)
-        deletes_btn = QPushButton("Deletes")
-        deletes_btn.setEnabled(False)
+        # Filter buttons - checkable toggles that update session filter state
+        self.unmarked_btn = QPushButton("Unmarked")
+        self.unmarked_btn.setCheckable(True)
+        self.unmarked_btn.setChecked(True)  # Show unmarked by default
+        self.unmarked_btn.clicked.connect(self.on_filter_toggle)
 
-        control_layout.addWidget(unmarked_btn)
-        control_layout.addWidget(keepers_btn)
-        control_layout.addWidget(deletes_btn)
+        self.keepers_btn = QPushButton("Keepers")
+        self.keepers_btn.setCheckable(True)
+        self.keepers_btn.setChecked(True)  # Show keepers by default
+        self.keepers_btn.clicked.connect(self.on_filter_toggle)
+
+        self.deletes_btn = QPushButton("Deletes")
+        self.deletes_btn.setCheckable(True)
+        self.deletes_btn.setChecked(False)  # Hide deletes by default
+        self.deletes_btn.clicked.connect(self.on_filter_toggle)
+
+        control_layout.addWidget(self.unmarked_btn)
+        control_layout.addWidget(self.keepers_btn)
+        control_layout.addWidget(self.deletes_btn)
 
         # Selection indicator label (e.g., "34/113" or "34/113 · 3 selected")
         self.selection_indicator = QLabel()
@@ -315,6 +325,21 @@ class ThumbnailStrip(QWidget):
 
             self.selection_indicator.setText(indicator_text)
             self.selection_indicator.show()
+
+    def on_filter_toggle(self) -> None:
+        """Handle filter button toggles.
+
+        Updates session filter state based on button checked states and
+        emits filter_changed signal. The actual thumbnail display refresh
+        is handled by the next task.
+        """
+        # Update session filter state from button states
+        self.session.show_unmarked = self.unmarked_btn.isChecked()
+        self.session.show_keepers = self.keepers_btn.isChecked()
+        self.session.show_deletes = self.deletes_btn.isChecked()
+
+        # Emit signal to notify listeners that filters have changed
+        self.filter_changed.emit()
 
     def refresh_thumbnail_border(self, path: Path) -> None:
         """Refresh the border appearance for a specific thumbnail.
