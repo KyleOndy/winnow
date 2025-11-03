@@ -1,10 +1,5 @@
 # Tasks
 
-## Add __init__.py files to all packages
-
-Create __init__.py files in src/winnow, src/winnow/core, src/winnow/ui,
-tests/test_core, and tests/test_ui to make them proper Python packages.
-
 ## Create app.py entry point
 
 Implement app.py with main() function that will serve as the application entry
