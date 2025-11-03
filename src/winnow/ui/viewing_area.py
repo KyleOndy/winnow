@@ -58,6 +58,37 @@ class ViewingArea(QWidget):
             self.current_widget.deleteLater()
             self.current_widget = None
 
+    def calculate_grid_layout(self, count: int) -> list[tuple[int, int]]:
+        """Calculate grid positions for displaying multiple photos.
+
+        Implements fixed layout rules for comparison mode:
+        - 0 photos: empty list
+        - 1 photo: single position at (0, 0)
+        - 2 photos: 1x2 horizontal layout
+        - 3 photos: 1x3 horizontal layout
+        - 4 photos: 2x2 grid layout
+        - 5+ photos: dynamic grid with rows of 3
+
+        Args:
+            count: Number of photos to display.
+
+        Returns:
+            List of (row, col) tuples for each photo position.
+        """
+        if count == 0:
+            return []
+        elif count == 1:
+            return [(0, 0)]
+        elif count == 2:
+            return [(0, 0), (0, 1)]
+        elif count == 3:
+            return [(0, 0), (0, 1), (0, 2)]
+        elif count == 4:
+            return [(0, 0), (0, 1), (1, 0), (1, 1)]
+        else:
+            # 5+ photos: rows of 3
+            return [(i // 3, i % 3) for i in range(count)]
+
     def set_images(self, paths: list[Path]) -> None:
         """Update the viewing area based on selected photos.
 

@@ -1,11 +1,5 @@
 # Tasks
 
-## Implement grid layout algorithm
-
-Add calculate_grid_layout() method to ViewingArea that returns list of (row,
-col) positions for photo count: 2 photos (1x2 side-by-side), 3 photos (1x3
-horizontal), 4 photos (2x2 grid), 5+ photos (dynamic grid with rows of 3).
-
 ## Implement SynchronizedViewController
 
 Create SynchronizedViewController class in ui/viewing_area.py that tracks

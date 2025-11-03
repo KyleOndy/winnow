@@ -116,3 +116,126 @@ def test_viewing_area_clears_widget_on_selection_change(qapp, portrait_image, la
     viewing_area.set_images([])
     assert viewing_area.current_widget is None
     assert not viewing_area.empty_label.isHidden()
+
+
+def test_calculate_grid_layout_zero_photos(qapp, tmp_path):
+    """Test grid layout with zero photos returns empty list."""
+    session = Session(directory=tmp_path, images=[])
+    viewing_area = ViewingArea(session)
+
+    layout = viewing_area.calculate_grid_layout(0)
+
+    assert layout == []
+    assert isinstance(layout, list)
+
+
+def test_calculate_grid_layout_one_photo(qapp, tmp_path):
+    """Test grid layout with one photo returns single position."""
+    session = Session(directory=tmp_path, images=[])
+    viewing_area = ViewingArea(session)
+
+    layout = viewing_area.calculate_grid_layout(1)
+
+    assert layout == [(0, 0)]
+    assert len(layout) == 1
+
+
+def test_calculate_grid_layout_two_photos(qapp, tmp_path):
+    """Test grid layout with two photos returns 1x2 horizontal layout."""
+    session = Session(directory=tmp_path, images=[])
+    viewing_area = ViewingArea(session)
+
+    layout = viewing_area.calculate_grid_layout(2)
+
+    assert layout == [(0, 0), (0, 1)]
+    assert len(layout) == 2
+
+
+def test_calculate_grid_layout_three_photos(qapp, tmp_path):
+    """Test grid layout with three photos returns 1x3 horizontal layout."""
+    session = Session(directory=tmp_path, images=[])
+    viewing_area = ViewingArea(session)
+
+    layout = viewing_area.calculate_grid_layout(3)
+
+    assert layout == [(0, 0), (0, 1), (0, 2)]
+    assert len(layout) == 3
+
+
+def test_calculate_grid_layout_four_photos(qapp, tmp_path):
+    """Test grid layout with four photos returns 2x2 grid layout."""
+    session = Session(directory=tmp_path, images=[])
+    viewing_area = ViewingArea(session)
+
+    layout = viewing_area.calculate_grid_layout(4)
+
+    assert layout == [(0, 0), (0, 1), (1, 0), (1, 1)]
+    assert len(layout) == 4
+
+
+def test_calculate_grid_layout_five_photos(qapp, tmp_path):
+    """Test grid layout with five photos returns dynamic grid with rows of 3."""
+    session = Session(directory=tmp_path, images=[])
+    viewing_area = ViewingArea(session)
+
+    layout = viewing_area.calculate_grid_layout(5)
+
+    assert layout == [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1)]
+    assert len(layout) == 5
+
+
+def test_calculate_grid_layout_six_photos(qapp, tmp_path):
+    """Test grid layout with six photos returns 2 rows of 3."""
+    session = Session(directory=tmp_path, images=[])
+    viewing_area = ViewingArea(session)
+
+    layout = viewing_area.calculate_grid_layout(6)
+
+    assert layout == [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2)]
+    assert len(layout) == 6
+
+
+def test_calculate_grid_layout_seven_photos(qapp, tmp_path):
+    """Test grid layout with seven photos continues pattern (3 rows)."""
+    session = Session(directory=tmp_path, images=[])
+    viewing_area = ViewingArea(session)
+
+    layout = viewing_area.calculate_grid_layout(7)
+
+    expected = [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (2, 0)]
+    assert layout == expected
+    assert len(layout) == 7
+
+
+def test_calculate_grid_layout_eight_photos(qapp, tmp_path):
+    """Test grid layout with eight photos continues pattern."""
+    session = Session(directory=tmp_path, images=[])
+    viewing_area = ViewingArea(session)
+
+    layout = viewing_area.calculate_grid_layout(8)
+
+    expected = [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (2, 0), (2, 1)]
+    assert layout == expected
+    assert len(layout) == 8
+
+
+def test_calculate_grid_layout_nine_photos(qapp, tmp_path):
+    """Test grid layout with nine photos returns 3x3 grid."""
+    session = Session(directory=tmp_path, images=[])
+    viewing_area = ViewingArea(session)
+
+    layout = viewing_area.calculate_grid_layout(9)
+
+    expected = [
+        (0, 0),
+        (0, 1),
+        (0, 2),
+        (1, 0),
+        (1, 1),
+        (1, 2),
+        (2, 0),
+        (2, 1),
+        (2, 2),
+    ]
+    assert layout == expected
+    assert len(layout) == 9
