@@ -147,9 +147,7 @@ class ThumbnailStrip(QWidget):
         scroll_area = self._create_thumbnail_scroll_area()
         main_layout.addWidget(scroll_area)
 
-    def handle_thumbnail_click(
-        self, path: Path, ctrl_pressed: bool, shift_pressed: bool
-    ) -> None:
+    def handle_thumbnail_click(self, path: Path, ctrl_pressed: bool, shift_pressed: bool) -> None:
         """Handle thumbnail click for single, multi, or range selection.
 
         Args:

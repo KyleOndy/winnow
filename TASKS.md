@@ -1,11 +1,5 @@
 # Tasks
 
-## Implement ViewingArea empty state
-
-Update ui/viewing_area.py to add grid layout and initial empty state message
-"Select photos from thumbnails below". Replace the placeholder with functional
-empty state display.
-
 ## Wire MainWindow components together
 
 Connect ThumbnailStrip's selection_changed signal to ViewingArea's set_images()

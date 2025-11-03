@@ -461,7 +461,9 @@ def test_thumbnail_shift_click_backwards_range(qapp, portrait_image, landscape_i
     assert third_widget.path in window.session.selected
 
 
-def test_thumbnail_shift_click_replaces_selection(qapp, portrait_image, landscape_image, square_image):
+def test_thumbnail_shift_click_replaces_selection(
+    qapp, portrait_image, landscape_image, square_image
+):
     """Test that Shift+click replaces previous selection with range."""
     window = MainWindow(portrait_image.parent)
 
@@ -541,7 +543,9 @@ def test_thumbnail_shift_click_without_previous_click(qapp, portrait_image, land
     assert window.session.selected[0] == second_widget.path
 
 
-def test_thumbnail_ctrl_shift_click_adds_range_to_selection(qapp, portrait_image, landscape_image, square_image):
+def test_thumbnail_ctrl_shift_click_adds_range_to_selection(
+    qapp, portrait_image, landscape_image, square_image
+):
     """Test that Ctrl+Shift+click adds range to existing selection instead of replacing."""
     window = MainWindow(portrait_image.parent)
 
@@ -584,7 +588,9 @@ def test_thumbnail_ctrl_shift_click_adds_range_to_selection(qapp, portrait_image
     assert third_widget.path in window.session.selected
 
 
-def test_thumbnail_ctrl_shift_click_preserves_previous_selection(qapp, portrait_image, landscape_image, square_image):
+def test_thumbnail_ctrl_shift_click_preserves_previous_selection(
+    qapp, portrait_image, landscape_image, square_image
+):
     """Test that Ctrl+Shift+click preserves selections made before the range."""
     window = MainWindow(portrait_image.parent)
 
@@ -647,7 +653,9 @@ def test_thumbnail_ctrl_shift_click_preserves_previous_selection(qapp, portrait_
     assert third_widget.path in window.session.selected
 
 
-def test_thumbnail_shift_vs_ctrl_shift_difference(qapp, portrait_image, landscape_image, square_image):
+def test_thumbnail_shift_vs_ctrl_shift_difference(
+    qapp, portrait_image, landscape_image, square_image
+):
     """Test the difference between Shift+click (replace) and Ctrl+Shift+click (add)."""
     window = MainWindow(portrait_image.parent)
 
