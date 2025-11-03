@@ -57,8 +57,9 @@ class MainWindow(QMainWindow):
         self.viewing_area = ViewingArea(self.session)
         self.thumbnail_strip = ThumbnailStrip(self.session, self.thumbnailer)
 
-        # Connect thumbnail selection to viewing area
+        # Connect signals
         self.thumbnail_strip.selection_changed.connect(self.viewing_area.set_images)
+        self.viewing_area.photo_status_changed.connect(self.thumbnail_strip.refresh_thumbnail_border)
 
         layout.addWidget(self.viewing_area)
         layout.addWidget(self.thumbnail_strip)

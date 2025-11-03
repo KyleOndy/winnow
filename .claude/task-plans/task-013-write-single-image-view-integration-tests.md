@@ -12,6 +12,7 @@ and status overlay buttons work end-to-end. Validates Phase 3 completion.
 ## Research Findings
 
 **Existing Test Structure:**
+
 - `test_main_window.py` has extensive thumbnail selection tests (lines 212-827)
 - Basic ViewingArea integration tests exist (lines 829-895) testing empty label
   visibility
@@ -21,6 +22,7 @@ and status overlay buttons work end-to-end. Validates Phase 3 completion.
   StatusOverlay (549 lines)
 
 **Implementation Details Found:**
+
 - MainWindow connects `thumbnail_strip.selection_changed` signal to
   `viewing_area.set_images()` (main_window.py:61)
 - ViewingArea.set_images() creates ImageWidget for single selection
@@ -32,6 +34,7 @@ and status overlay buttons work end-to-end. Validates Phase 3 completion.
   (image_widget.py:339-375)
 
 **Testing Patterns Used:**
+
 - Use `qtbot` fixture from pytest-qt for signal testing
 - Use `QMouseEvent` to simulate mouse clicks
 - Use `findChildren()` to locate widgets in hierarchy
@@ -39,6 +42,7 @@ and status overlay buttons work end-to-end. Validates Phase 3 completion.
   (from conftest.py)
 
 **Phase 3 Requirements (from PLANNING.md:160-204):**
+
 - Single image displays when selected
 - Status overlay buttons work (K, D, X)
 - Status changes update session and thumbnail borders
@@ -47,6 +51,7 @@ and status overlay buttons work end-to-end. Validates Phase 3 completion.
 ## Files to Change
 
 ### Modify
+
 - `tests/test_ui/test_main_window.py:896` - Add new integration test section
   with 6 tests
 
@@ -90,6 +95,7 @@ and status overlay buttons work end-to-end. Validates Phase 3 completion.
 ## Testing Strategy
 
 ### Automated Tests
+
 - Integration tests verifying end-to-end flow from thumbnail selection to
   status updates
 - Test both UI state (widget creation, appearance) and session state
@@ -99,11 +105,13 @@ and status overlay buttons work end-to-end. Validates Phase 3 completion.
 - Mark as `@pytest.mark.integration` for clarity
 
 ### Manual Verification
+
 Not needed - these are automated integration tests only
 
 ## Dependencies
 
 **Uses:**
+
 - Existing MainWindow, ViewingArea, ImageWidget, StatusOverlay implementations
 - Test fixtures: `portrait_image`, `landscape_image`, `square_image` from
   conftest.py
@@ -111,6 +119,7 @@ Not needed - these are automated integration tests only
 - PhotoStatus enum from core.session
 
 **Affects:**
+
 - No other code affected - only adding tests
 
 ## Risks and Unknowns

@@ -315,3 +315,17 @@ class ThumbnailStrip(QWidget):
 
             self.selection_indicator.setText(indicator_text)
             self.selection_indicator.show()
+
+    def refresh_thumbnail_border(self, path: Path) -> None:
+        """Refresh the border appearance for a specific thumbnail.
+
+        Updates the thumbnail's border color to reflect its current status
+        in the session (keeper, delete, or unmarked).
+
+        Args:
+            path: Path to the photo whose thumbnail border should be refreshed.
+        """
+        for widget in self.thumbnail_widgets:
+            if widget.path == path:
+                widget.update_appearance()
+                break

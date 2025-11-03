@@ -1134,3 +1134,122 @@ def test_switching_between_images_updates_widget(qapp, portrait_image, landscape
     image_widgets_in_layout = [w for w in layout_widgets if isinstance(w, ImageWidget)]
     assert len(image_widgets_in_layout) == 1
     assert image_widgets_in_layout[0] is second_image_widget
+
+
+@pytest.mark.integration
+def test_status_change_via_overlay_updates_thumbnail_border_keeper(
+    qapp, portrait_image, landscape_image
+):
+    """Test that marking photo as keeper via overlay updates thumbnail border to green."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 1
+
+    first_widget = thumbnail_widgets[0]
+
+    # Verify initial state - unmarked (gray 1px border)
+    from winnow.core.session import PhotoStatus
+
+    assert window.session.get_status(first_widget.path) == PhotoStatus.UNMARKED
+    assert "border: 1px solid #757575" in first_widget.styleSheet()
+
+    # Click thumbnail to select it
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Verify thumbnail now has selection border (blue 3px)
+    assert "border: 3px solid #2196F3" in first_widget.styleSheet()
+
+    # Get ImageWidget and click keeper button
+    image_widget = window.viewing_area.current_widget
+    assert image_widget is not None
+    overlay = image_widget.overlay
+
+    overlay.btn_keeper.click()
+
+    # Verify session state updated
+    assert window.session.get_status(first_widget.path) == PhotoStatus.KEEPER
+
+    # Verify thumbnail border updated to green (keeper border takes priority over unmarked)
+    # Note: Selection border (blue) still has priority, so we need to deselect first
+    # to see the keeper border
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ControlModifier,  # Ctrl+click to deselect
+        )
+    )
+
+    # Now thumbnail should show keeper border (green 2px)
+    assert "border: 2px solid #4CAF50" in first_widget.styleSheet()
+
+
+@pytest.mark.integration
+def test_status_change_via_overlay_updates_thumbnail_border_delete(
+    qapp, portrait_image, landscape_image
+):
+    """Test that marking photo as delete via overlay updates thumbnail border to red."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 1
+
+    first_widget = thumbnail_widgets[0]
+
+    # Verify initial state - unmarked (gray 1px border)
+    from winnow.core.session import PhotoStatus
+
+    assert window.session.get_status(first_widget.path) == PhotoStatus.UNMARKED
+    assert "border: 1px solid #757575" in first_widget.styleSheet()
+
+    # Click thumbnail to select it
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Verify thumbnail now has selection border (blue 3px)
+    assert "border: 3px solid #2196F3" in first_widget.styleSheet()
+
+    # Get ImageWidget and click delete button
+    image_widget = window.viewing_area.current_widget
+    assert image_widget is not None
+    overlay = image_widget.overlay
+
+    overlay.btn_delete.click()
+
+    # Verify session state updated
+    assert window.session.get_status(first_widget.path) == PhotoStatus.DELETE
+
+    # Verify thumbnail border updated to red (delete border)
+    # Deselect to see the delete border (since selection border has priority)
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ControlModifier,  # Ctrl+click to deselect
+        )
+    )
+
+    # Now thumbnail should show delete border (red 2px)
+    assert "border: 2px solid #F44336" in first_widget.styleSheet()

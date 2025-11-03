@@ -6,7 +6,7 @@ Currently a placeholder, will be extended to show single photos and comparison g
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QGridLayout, QLabel, QWidget
 
 from winnow.core.session import Session
@@ -20,7 +20,12 @@ class ViewingArea(QWidget):
     Will be extended in future tasks to:
     - Display single selected photos with zoom/pan controls
     - Show multiple photos in synchronized comparison grid
+
+    Signals:
+        photo_status_changed(Path): Emitted when a photo's status changes via overlay.
     """
+
+    photo_status_changed = Signal(Path)
 
     def __init__(self, session: Session) -> None:
         """Initialize the ViewingArea with grid layout and empty state.
@@ -75,6 +80,12 @@ class ViewingArea(QWidget):
             # Single image: create ImageWidget and display full-screen
             self.empty_label.hide()
             widget = ImageWidget(paths[0], self.session, synchronized=False)
+
+            # Connect overlay status changes to emit our signal
+            widget.overlay.status_changed.connect(
+                lambda: self.photo_status_changed.emit(paths[0])
+            )
+
             self.layout().addWidget(widget, 0, 0)
             self.current_widget = widget
         else:

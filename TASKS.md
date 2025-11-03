@@ -1,11 +1,5 @@
 # Tasks
 
-## Test status changes update thumbnails
-
-Write integration test verifying that marking a photo as keeper/delete via
-ImageWidget overlay updates the session state and refreshes the corresponding
-thumbnail border color in the strip.
-
 ## Implement grid layout algorithm
 
 Add calculate_grid_layout() method to ViewingArea that returns list of (row,
