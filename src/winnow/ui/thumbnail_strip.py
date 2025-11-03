@@ -198,6 +198,9 @@ class ThumbnailStrip(QWidget):
         for widget in self.thumbnail_widgets:
             widget.update_appearance()
 
+        # Update selection indicator
+        self._update_selection_indicator()
+
         # Emit signal with current selection
         self.selection_changed.emit(list(self.session.selected))
 
@@ -229,6 +232,11 @@ class ThumbnailStrip(QWidget):
         photo_text = "photo" if photo_count == 1 else "photos"
         count_label = QLabel(f"{photo_count} {photo_text}")
         control_layout.addWidget(count_label)
+
+        # Selection indicator label (e.g., "34/113" or "34/113 · 3 selected")
+        self.selection_indicator = QLabel()
+        self.selection_indicator.hide()  # Hidden until selection is made
+        control_layout.addWidget(self.selection_indicator)
 
         # Stretch to push zoom slider to the right
         control_layout.addStretch()
@@ -287,3 +295,29 @@ class ThumbnailStrip(QWidget):
 
         scroll_area.setWidget(container)
         return scroll_area
+
+    def _update_selection_indicator(self) -> None:
+        """Update the selection indicator label based on current selection."""
+        if len(self.session.selected) == 0:
+            # No selection - hide indicator
+            self.selection_indicator.hide()
+        else:
+            # Calculate position of first selected photo
+            total_photos = len(self.session.images)
+            first_photo_path = self.session.selected[0]
+
+            try:
+                position = self.session.images.index(first_photo_path) + 1  # 1-indexed
+            except ValueError:
+                position = 0  # Photo not found in session
+
+            # Build indicator text
+            if len(self.session.selected) == 1:
+                indicator_text = f"{position}/{total_photos}"
+            else:
+                indicator_text = (
+                    f"{position}/{total_photos} · {len(self.session.selected)} selected"
+                )
+
+            self.selection_indicator.setText(indicator_text)
+            self.selection_indicator.show()
