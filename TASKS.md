@@ -9,14 +9,8 @@ empty state display.
 ## Wire MainWindow components together
 
 Connect ThumbnailStrip's selection_changed signal to ViewingArea's set_images()
-method in MainWindow. Initialize session, pass to both components, and set up
-basic signal flow.
-
-## Write basic UI integration tests
-
-Extend tests/test_ui/test_main_window.py with pytest-qt tests for thumbnails
-displaying, selection changes (single and multi), and session state updates on
-selection. Validates Phase 2 completion.
+method in MainWindow. This enables the viewing area to update when thumbnail
+selection changes.
 
 ## Implement ImageWidget with zoom and pan
 
