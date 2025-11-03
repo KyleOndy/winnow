@@ -65,7 +65,10 @@ class SynchronizedViewController:
 class ZoomControlOverlay(QWidget):
     """Semi-transparent overlay with zoom control buttons.
 
-    Displays two buttons in a horizontal layout:
+    Displays zoom controls in a horizontal layout:
+    - "-": Zoom out (multiply by 0.9)
+    - "+": Zoom in (multiply by 1.1)
+    - Zoom level indicator (e.g., "100%")
     - "100%": Zoom to 1:1 pixel ratio (actual size)
     - "Fit": Reset zoom to fit-to-widget mode (zoom_level = 1.0)
 
@@ -84,10 +87,31 @@ class ZoomControlOverlay(QWidget):
         self.setup_ui()
 
     def setup_ui(self) -> None:
-        """Build the overlay UI with two zoom control buttons."""
+        """Build the overlay UI with zoom control buttons and level indicator."""
         layout = QHBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(8)
+
+        # Zoom out button
+        self.btn_zoom_out = QPushButton("-")
+        self.btn_zoom_out.setFixedSize(36, 36)
+        self.btn_zoom_out.clicked.connect(self.on_zoom_out)
+
+        # Zoom in button
+        self.btn_zoom_in = QPushButton("+")
+        self.btn_zoom_in.setFixedSize(36, 36)
+        self.btn_zoom_in.clicked.connect(self.on_zoom_in)
+
+        # Zoom level label
+        self.zoom_label = QLabel("100%")
+        self.zoom_label.setFixedSize(60, 36)
+        self.zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.zoom_label.setStyleSheet("""
+            color: white;
+            font-weight: bold;
+            font-size: 12px;
+            background-color: transparent;
+        """)
 
         # Zoom to 100% button
         self.btn_zoom_100 = QPushButton("100%")
@@ -99,11 +123,14 @@ class ZoomControlOverlay(QWidget):
         self.btn_zoom_fit.setFixedSize(50, 36)
         self.btn_zoom_fit.clicked.connect(self.on_zoom_to_fit)
 
+        layout.addWidget(self.btn_zoom_out)
+        layout.addWidget(self.btn_zoom_in)
+        layout.addWidget(self.zoom_label)
         layout.addWidget(self.btn_zoom_100)
         layout.addWidget(self.btn_zoom_fit)
 
         # Set fixed size for the overlay
-        self.setFixedSize(124, 52)
+        self.setFixedSize(268, 52)
 
         # Semi-transparent background with styled buttons - more visible
         self.setStyleSheet("""
@@ -166,6 +193,71 @@ class ZoomControlOverlay(QWidget):
         # Clamp to maximum zoom limit (4.0x = 400%)
         return min(zoom_100, 4.0)
 
+    def get_current_zoom(self) -> float:
+        """Get current zoom level from first widget.
+
+        Returns:
+            Current zoom level, or 1.0 if no widgets available.
+        """
+        if not self.viewing_area.image_widgets:
+            return 1.0
+        return self.viewing_area.image_widgets[0].zoom_level
+
+    def calculate_actual_zoom_percentage(self) -> int:
+        """Calculate the actual display percentage relative to original image size.
+
+        When zoom_level is 1.0, the image is "fit to widget" which may display
+        at less than 100% of original size. This calculates the actual percentage
+        by comparing the displayed size to the original image size.
+
+        Returns:
+            Integer percentage of original image size currently displayed.
+        """
+        if not self.viewing_area.image_widgets:
+            return 100
+
+        widget = self.viewing_area.image_widgets[0]
+        zoom_level = widget.zoom_level
+        original_size = widget.original_pixmap.size()
+        target_size = widget.fixed_size if widget.fixed_size else widget.size()
+
+        if zoom_level == 1.0:
+            # Calculate the actual display size when fit to widget
+            scale_w = target_size.width() / original_size.width()
+            scale_h = target_size.height() / original_size.height()
+            actual_scale = min(scale_w, scale_h)  # KeepAspectRatio uses minimum
+            return int(actual_scale * 100)
+        else:
+            # Direct zoom level applies to original size
+            return int(zoom_level * 100)
+
+    def update_zoom_label(self) -> None:
+        """Update the zoom level label to show actual display percentage."""
+        percentage = self.calculate_actual_zoom_percentage()
+        self.zoom_label.setText(f"{percentage}%")
+
+    def on_zoom_in(self) -> None:
+        """Handle zoom in button click - increase zoom by 10% (0.1 absolute)."""
+        current_zoom = self.get_current_zoom()
+        new_zoom = min(4.0, current_zoom + 0.1)  # Clamp to max 4.0x
+
+        # Apply zoom to all widgets
+        for widget in self.viewing_area.image_widgets:
+            widget.set_zoom(new_zoom, emit_signal=False)
+
+        self.update_zoom_label()
+
+    def on_zoom_out(self) -> None:
+        """Handle zoom out button click - decrease zoom by 10% (0.1 absolute)."""
+        current_zoom = self.get_current_zoom()
+        new_zoom = max(0.1, current_zoom - 0.1)  # Clamp to min 0.1x
+
+        # Apply zoom to all widgets
+        for widget in self.viewing_area.image_widgets:
+            widget.set_zoom(new_zoom, emit_signal=False)
+
+        self.update_zoom_label()
+
     def on_zoom_to_100(self) -> None:
         """Handle 100% button click - zoom to 1:1 pixel ratio."""
         zoom_level = self.calculate_zoom_to_100()
@@ -176,11 +268,15 @@ class ZoomControlOverlay(QWidget):
         for widget in self.viewing_area.image_widgets:
             widget.set_zoom(zoom_level, emit_signal=False)
 
+        self.update_zoom_label()
+
     def on_zoom_to_fit(self) -> None:
         """Handle Fit button click - reset to fit-to-widget mode."""
         # Apply zoom 1.0 to all widgets
         for widget in self.viewing_area.image_widgets:
             widget.set_zoom(1.0, emit_signal=False)
+
+        self.update_zoom_label()
 
 
 class ViewingArea(QWidget):
@@ -358,6 +454,9 @@ class ViewingArea(QWidget):
             # Connect overlay status changes to emit our signal
             widget.overlay.status_changed.connect(lambda: self.photo_status_changed.emit(paths[0]))
 
+            # Connect zoom changes to update overlay label
+            widget.zoom_changed.connect(lambda _: self.zoom_overlay.update_zoom_label())
+
             self.layout().addWidget(widget, 0, 0)
             self.image_widgets.append(widget)
 
@@ -365,6 +464,7 @@ class ViewingArea(QWidget):
             self.zoom_overlay.show()
             self.zoom_overlay.raise_()
             self.update_zoom_overlay_position()
+            self.zoom_overlay.update_zoom_label()
         else:
             # Multiple images: comparison mode with synchronized zoom/pan
             self.empty_label.hide()
@@ -387,6 +487,10 @@ class ViewingArea(QWidget):
                     lambda p=path: self.photo_status_changed.emit(p)
                 )
 
+                # Connect zoom changes to update overlay label (only need one connection)
+                if i == 0:
+                    widget.zoom_changed.connect(lambda _: self.zoom_overlay.update_zoom_label())
+
                 # Add to layout at calculated position
                 self.layout().addWidget(widget, row, col)
                 self.image_widgets.append(widget)
@@ -398,6 +502,7 @@ class ViewingArea(QWidget):
             self.zoom_overlay.show()
             self.zoom_overlay.raise_()
             self.update_zoom_overlay_position()
+            self.zoom_overlay.update_zoom_label()
 
     def resizeEvent(self, event) -> None:  # noqa: N802, ANN001
         """Handle widget resize, updating overlay position.

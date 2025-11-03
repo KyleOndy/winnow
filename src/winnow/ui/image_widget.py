@@ -196,18 +196,18 @@ class ImageWidget(QWidget):
     def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802
         """Handle mouse wheel for zoom.
 
-        Scroll up zooms in (multiply by 1.1), scroll down zooms out (multiply by 0.9).
-        Zoom is clamped to the range [0.1, 10.0].
+        Scroll up zooms in (+10%), scroll down zooms out (-10%).
+        Zoom is clamped to the range [0.1, 4.0].
 
         Args:
             event: The wheel event containing scroll direction.
         """
         # Determine zoom direction
         delta = event.angleDelta().y()
-        zoom_factor = 1.1 if delta > 0 else 0.9
+        zoom_increment = 0.1 if delta > 0 else -0.1
 
         # Calculate new zoom level
-        new_zoom = self.zoom_level * zoom_factor
+        new_zoom = self.zoom_level + zoom_increment
         new_zoom = max(0.1, min(4.0, new_zoom))  # Clamp to 0.1x - 4.0x (400%)
 
         self.set_zoom(new_zoom, emit_signal=True)
