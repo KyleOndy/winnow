@@ -143,7 +143,7 @@ systemDeps = with pkgs; [
 ];
 ```
 
-#### Simplify to:
+#### Simplify to
 
 ```nix
 systemDeps = with pkgs; [
