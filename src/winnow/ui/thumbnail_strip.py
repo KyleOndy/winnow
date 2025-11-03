@@ -65,15 +65,18 @@ class ThumbnailWidget(QLabel):
 
         Single click (no modifiers): Select only this thumbnail
         Ctrl+click: Toggle this thumbnail in multi-selection
+        Shift+click: Select range from last clicked to this thumbnail (replaces selection)
+        Ctrl+Shift+click: Add range to existing selection (preserves previous selection)
 
         Args:
             event: The mouse event containing click information.
         """
-        # Check if Ctrl key is pressed
+        # Check if modifier keys are pressed
         ctrl_pressed = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+        shift_pressed = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
 
         # Delegate selection handling to parent strip
-        self.strip.handle_thumbnail_click(self.path, ctrl_pressed)
+        self.strip.handle_thumbnail_click(self.path, ctrl_pressed, shift_pressed)
 
         # Call parent implementation
         super().mousePressEvent(event)
@@ -126,6 +129,7 @@ class ThumbnailStrip(QWidget):
         self.session = session
         self.thumbnailer = thumbnailer
         self.thumbnail_widgets: list[ThumbnailWidget] = []
+        self.last_clicked_path: Path | None = None
 
         # Set fixed height as specified in task requirements
         self.setFixedHeight(220)
@@ -143,14 +147,42 @@ class ThumbnailStrip(QWidget):
         scroll_area = self._create_thumbnail_scroll_area()
         main_layout.addWidget(scroll_area)
 
-    def handle_thumbnail_click(self, path: Path, ctrl_pressed: bool) -> None:
-        """Handle thumbnail click for single or multi-selection.
+    def handle_thumbnail_click(
+        self, path: Path, ctrl_pressed: bool, shift_pressed: bool
+    ) -> None:
+        """Handle thumbnail click for single, multi, or range selection.
 
         Args:
             path: Path to the clicked thumbnail image.
             ctrl_pressed: True if Ctrl key was held during click.
+            shift_pressed: True if Shift key was held during click.
         """
-        if ctrl_pressed:
+        if shift_pressed and self.last_clicked_path is not None:
+            # Range select: select all thumbnails between last clicked and this one
+            try:
+                # Find indices in the session.images list
+                start_idx = self.session.images.index(self.last_clicked_path)
+                end_idx = self.session.images.index(path)
+
+                # Ensure start is before end
+                if start_idx > end_idx:
+                    start_idx, end_idx = end_idx, start_idx
+
+                # If Ctrl is also pressed, add range to existing selection
+                # Otherwise, replace selection with range
+                if not ctrl_pressed:
+                    self.session.selected.clear()
+
+                # Add all images in the range to selection
+                for i in range(start_idx, end_idx + 1):
+                    img_path = self.session.images[i]
+                    if img_path not in self.session.selected:
+                        self.session.selected.append(img_path)
+            except ValueError:
+                # If either path is not found, fall back to single select
+                self.session.selected.clear()
+                self.session.selected.append(path)
+        elif ctrl_pressed:
             # Multi-select: toggle the clicked thumbnail
             if path in self.session.selected:
                 self.session.selected.remove(path)
@@ -160,6 +192,9 @@ class ThumbnailStrip(QWidget):
             # Single select: replace selection with just this thumbnail
             self.session.selected.clear()
             self.session.selected.append(path)
+
+        # Update last clicked path for future range selections
+        self.last_clicked_path = path
 
         # Update all thumbnail borders to reflect new selection state
         for widget in self.thumbnail_widgets:

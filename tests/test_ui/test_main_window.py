@@ -378,6 +378,374 @@ def test_thumbnail_ctrl_click_toggle_deselect(qapp, portrait_image, landscape_im
     assert "border: 3px solid #2196F3" not in second_widget.styleSheet()
 
 
+def test_thumbnail_shift_click_range_selection(qapp, portrait_image, landscape_image, square_image):
+    """Test that Shift+click selects a range of thumbnails."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets (need at least 3 for range test)
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 3
+
+    # Click first thumbnail
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Shift+click third thumbnail
+    third_widget = thumbnail_widgets[2]
+    third_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            third_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ShiftModifier,
+        )
+    )
+
+    # Verify all three thumbnails are selected
+    assert len(window.session.selected) == 3
+    assert first_widget.path in window.session.selected
+    assert thumbnail_widgets[1].path in window.session.selected
+    assert third_widget.path in window.session.selected
+
+    # Verify all have selection borders
+    assert "border: 3px solid #2196F3" in first_widget.styleSheet()
+    assert "border: 3px solid #2196F3" in thumbnail_widgets[1].styleSheet()
+    assert "border: 3px solid #2196F3" in third_widget.styleSheet()
+
+
+def test_thumbnail_shift_click_backwards_range(qapp, portrait_image, landscape_image, square_image):
+    """Test that Shift+click works when selecting backwards (right to left)."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 3
+
+    # Click third thumbnail
+    third_widget = thumbnail_widgets[2]
+    third_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            third_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Shift+click first thumbnail
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ShiftModifier,
+        )
+    )
+
+    # Verify all three thumbnails are selected
+    assert len(window.session.selected) == 3
+    assert first_widget.path in window.session.selected
+    assert thumbnail_widgets[1].path in window.session.selected
+    assert third_widget.path in window.session.selected
+
+
+def test_thumbnail_shift_click_replaces_selection(qapp, portrait_image, landscape_image, square_image):
+    """Test that Shift+click replaces previous selection with range."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 3
+
+    # Click first thumbnail
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Shift+click third thumbnail (should select range from first to third)
+    third_widget = thumbnail_widgets[2]
+    third_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            third_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ShiftModifier,
+        )
+    )
+
+    assert len(window.session.selected) == 3
+
+    # Now click just the second thumbnail (should replace range selection)
+    second_widget = thumbnail_widgets[1]
+    second_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            second_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Verify only second thumbnail is now selected
+    assert len(window.session.selected) == 1
+    assert second_widget.path in window.session.selected
+
+    # First and third widgets should no longer be selected
+    assert first_widget.path not in window.session.selected
+    assert third_widget.path not in window.session.selected
+
+
+def test_thumbnail_shift_click_without_previous_click(qapp, portrait_image, landscape_image):
+    """Test that Shift+click without previous click behaves like single click."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 2
+
+    # Shift+click second thumbnail without clicking anything first
+    second_widget = thumbnail_widgets[1]
+    second_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            second_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ShiftModifier,
+        )
+    )
+
+    # Verify only second thumbnail is selected (fallback to single select)
+    assert len(window.session.selected) == 1
+    assert window.session.selected[0] == second_widget.path
+
+
+def test_thumbnail_ctrl_shift_click_adds_range_to_selection(qapp, portrait_image, landscape_image, square_image):
+    """Test that Ctrl+Shift+click adds range to existing selection instead of replacing."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 3
+
+    # Click first thumbnail
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Verify only first is selected
+    assert len(window.session.selected) == 1
+    assert first_widget.path in window.session.selected
+
+    # Ctrl+Shift+click third thumbnail (should add range 1-3 to selection)
+    third_widget = thumbnail_widgets[2]
+    third_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            third_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier,
+        )
+    )
+
+    # Verify all three are selected
+    assert len(window.session.selected) == 3
+    assert first_widget.path in window.session.selected
+    assert thumbnail_widgets[1].path in window.session.selected
+    assert third_widget.path in window.session.selected
+
+
+def test_thumbnail_ctrl_shift_click_preserves_previous_selection(qapp, portrait_image, landscape_image, square_image):
+    """Test that Ctrl+Shift+click preserves selections made before the range."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 3
+
+    # Manually select all three using Ctrl+click
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    second_widget = thumbnail_widgets[1]
+    second_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            second_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ControlModifier,
+        )
+    )
+
+    third_widget = thumbnail_widgets[2]
+    third_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            third_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ControlModifier,
+        )
+    )
+
+    # All three should be selected
+    assert len(window.session.selected) == 3
+
+    # Now Ctrl+Shift+click second (should keep all three, not add duplicates)
+    second_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            second_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier,
+        )
+    )
+
+    # Should still have exactly 3 selected (no duplicates)
+    assert len(window.session.selected) == 3
+    assert first_widget.path in window.session.selected
+    assert second_widget.path in window.session.selected
+    assert third_widget.path in window.session.selected
+
+
+def test_thumbnail_shift_vs_ctrl_shift_difference(qapp, portrait_image, landscape_image, square_image):
+    """Test the difference between Shift+click (replace) and Ctrl+Shift+click (add)."""
+    window = MainWindow(portrait_image.parent)
+
+    # Get thumbnail widgets
+    thumbnail_widgets = window.thumbnail_strip.findChildren(ThumbnailWidget)
+    assert len(thumbnail_widgets) >= 3
+
+    # === First scenario: Shift+click replaces ===
+    # Click first thumbnail
+    first_widget = thumbnail_widgets[0]
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Ctrl+click third to add it
+    third_widget = thumbnail_widgets[2]
+    third_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            third_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ControlModifier,
+        )
+    )
+
+    # Should have first and third selected
+    assert len(window.session.selected) == 2
+    assert first_widget.path in window.session.selected
+    assert third_widget.path in window.session.selected
+
+    # Shift+click second (should REPLACE with range from third to second)
+    second_widget = thumbnail_widgets[1]
+    second_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            second_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ShiftModifier,
+        )
+    )
+
+    # First should be gone, only second and third remain (range from last anchor)
+    assert len(window.session.selected) == 2
+    assert first_widget.path not in window.session.selected
+    assert second_widget.path in window.session.selected
+    assert third_widget.path in window.session.selected
+
+    # === Second scenario: Reset and test Ctrl+Shift+click adds ===
+    # Click first thumbnail again
+    first_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            first_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+    )
+
+    # Ctrl+click third to add it
+    third_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            third_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ControlModifier,
+        )
+    )
+
+    assert len(window.session.selected) == 2
+
+    # Ctrl+Shift+click second (should ADD range from third to second, keeping first)
+    second_widget.mousePressEvent(
+        QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            second_widget.rect().center(),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier,
+        )
+    )
+
+    # All three should be selected now
+    assert len(window.session.selected) == 3
+    assert first_widget.path in window.session.selected
+    assert second_widget.path in window.session.selected
+    assert third_widget.path in window.session.selected
+
+
 def test_thumbnail_selection_changed_signal(qapp, qtbot, portrait_image, landscape_image):
     """Test that selection_changed signal is emitted with correct data."""
     window = MainWindow(portrait_image.parent)

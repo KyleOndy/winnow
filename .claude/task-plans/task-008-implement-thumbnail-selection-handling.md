@@ -45,7 +45,7 @@ Add click handling to ThumbnailStrip for single select (normal click) and multi-
 
 - **src/winnow/ui/thumbnail_strip.py**:
   - Add `thumbnail_widgets` list to ThumbnailStrip for tracking widget references
-  - Pass ThumbnailStrip reference to ThumbnailWidget.__init__()
+  - Pass ThumbnailStrip reference to ThumbnailWidget.**init**()
   - Add mousePressEvent override to ThumbnailWidget
   - Add handle_thumbnail_click() method to ThumbnailStrip
   - Update all thumbnail borders after selection changes
@@ -59,17 +59,19 @@ Add click handling to ThumbnailStrip for single select (normal click) and multi-
 
 ### 1. Store ThumbnailWidget references in ThumbnailStrip
 
-Add `self.thumbnail_widgets: list[ThumbnailWidget] = []` to ThumbnailStrip.__init__() and append each created widget to this list in _create_thumbnail_scroll_area(). This enables refreshing all thumbnail borders after selection changes.
+Add `self.thumbnail_widgets: list[ThumbnailWidget] = []` to ThumbnailStrip.**init**() and append each created widget to this list in _create_thumbnail_scroll_area(). This enables refreshing all thumbnail borders after selection changes.
 
 ### 2. Add mousePressEvent to ThumbnailWidget
 
 Override `mousePressEvent(event: QMouseEvent)` method to:
+
 - Detect Ctrl modifier using `event.modifiers() & Qt.KeyboardModifier.ControlModifier`
 - Call parent ThumbnailStrip's handle_thumbnail_click() method with path and ctrl state
 
 ### 3. Add selection handling method to ThumbnailStrip
 
 Create `handle_thumbnail_click(path: Path, ctrl_pressed: bool)` method:
+
 - **Single select (no Ctrl)**: Clear session.selected, add clicked path
 - **Multi-select (Ctrl pressed)**: Toggle path in session.selected (add if absent, remove if present)
 - Call update_appearance() on all thumbnail widgets to refresh borders
@@ -77,7 +79,7 @@ Create `handle_thumbnail_click(path: Path, ctrl_pressed: bool)` method:
 
 ### 4. Connect ThumbnailWidget to ThumbnailStrip
 
-- Pass parent ThumbnailStrip reference to ThumbnailWidget.__init__()
+- Pass parent ThumbnailStrip reference to ThumbnailWidget.**init**()
 - Store as self.strip attribute
 - Call self.strip.handle_thumbnail_click() from mousePressEvent
 
@@ -86,21 +88,25 @@ Create `handle_thumbnail_click(path: Path, ctrl_pressed: bool)` method:
 ### Tests to add in tests/test_ui/test_main_window.py
 
 **Single selection:**
+
 - Click thumbnail → session.selected contains only that path
 - Click different thumbnail → session.selected replaces with new path
 - Verify selection_changed signal emitted with correct list
 
 **Multi-selection:**
+
 - Ctrl+click thumbnail → adds to selection
 - Ctrl+click already selected → removes from selection
 - Ctrl+click multiple → all added to selection
 
 **Border updates:**
+
 - After single select → only clicked thumbnail has blue border
 - After multi-select → all selected thumbnails have blue borders
 - After deselecting → border returns to status color (gray/green/red)
 
 **Signal emission:**
+
 - Use pytest-qt's qtbot.waitSignal() to verify selection_changed emitted
 - Verify signal payload contains correct Path list
 
