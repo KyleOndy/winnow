@@ -10,12 +10,14 @@ Create core/session.py with PhotoStatus enum (UNMARKED, KEEPER, DELETE) to repre
 ## Research Findings
 
 - **Exact specification found** in ARCHITECTURE.md:59-62 showing PhotoStatus enum with string values:
+
   ```python
   class PhotoStatus(Enum):
       UNMARKED = "unmarked"
       KEEPER = "keeper"
       DELETE = "delete"
   ```
+
 - **Coding patterns** established in scanner.py:
   - Module-level docstrings with clear descriptions
   - Type hints using Python 3.11+ syntax
@@ -61,6 +63,7 @@ Create core/session.py with PhotoStatus enum (UNMARKED, KEEPER, DELETE) to repre
 ## Testing Strategy
 
 Per TASKS.md, testing is deferred to task #3 "Write Session unit tests" which will test both PhotoStatus and Session together. This makes sense because:
+
 - The enum is trivial (3 values)
 - It will be tested through Session usage
 - Comprehensive Session tests will cover enum behavior

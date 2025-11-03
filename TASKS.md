@@ -1,11 +1,5 @@
 # Tasks
 
-## Implement Thumbnailer module
-
-Create core/thumbnailer.py with thumbnail generation using Pillow, converting
-to QPixmap for Qt display, configurable size (default 150px), and memory-only
-caching. Target ~20ms per image generation time.
-
 ## Write Thumbnailer unit tests
 
 Create tests/test_core/test_thumbnailer.py testing thumbnail generation, size

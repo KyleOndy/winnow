@@ -1,7 +1,5 @@
 """Tests for the session module."""
 
-from pathlib import Path
-
 from winnow.core.session import PhotoStatus, Session
 
 
