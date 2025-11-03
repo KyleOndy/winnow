@@ -1,11 +1,5 @@
 # Tasks
 
-## Write comparison mode tests
-
-Create tests for 2-5 photos displaying in grid, zooming one photo zooms all,
-panning one photo pans all, each photo having own status overlay, and grid
-layout correctness for different counts. Validates Phase 4 completion.
-
 ## Wire filter buttons to session state
 
 Connect filter button toggles in ThumbnailStrip to update

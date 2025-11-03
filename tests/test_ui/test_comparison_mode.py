@@ -97,7 +97,9 @@ def test_widgets_have_synchronized_true(qapp, portrait_image, landscape_image):
     assert all(w.synchronized for w in viewing_area.image_widgets)
 
 
-def test_widgets_added_to_correct_grid_positions(qapp, portrait_image, landscape_image, square_image):
+def test_widgets_added_to_correct_grid_positions(
+    qapp, portrait_image, landscape_image, square_image
+):
     """Test that widgets are positioned at correct grid coordinates."""
     session = Session(
         directory=portrait_image.parent, images=[portrait_image, landscape_image, square_image]
