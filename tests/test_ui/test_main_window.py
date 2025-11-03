@@ -921,11 +921,11 @@ def test_single_thumbnail_selection_creates_image_widget(qapp, portrait_image, l
     )
 
     # Verify ImageWidget was created
-    assert window.viewing_area.current_widget is not None
+    assert len(window.viewing_area.image_widgets) == 1
     from winnow.ui.image_widget import ImageWidget
 
-    assert isinstance(window.viewing_area.current_widget, ImageWidget)
-    assert window.viewing_area.current_widget.path == first_widget.path
+    assert isinstance(window.viewing_area.image_widgets[0], ImageWidget)
+    assert window.viewing_area.image_widgets[0].path == first_widget.path
     assert window.viewing_area.empty_label.isHidden()
 
 
@@ -951,8 +951,8 @@ def test_image_widget_displays_correct_image(qapp, portrait_image, landscape_ima
     )
 
     # Verify image is loaded and displayed
-    image_widget = window.viewing_area.current_widget
-    assert image_widget is not None
+    assert len(window.viewing_area.image_widgets) == 1
+    image_widget = window.viewing_area.image_widgets[0]
     assert image_widget.original_pixmap is not None
     assert not image_widget.original_pixmap.isNull()
     assert image_widget.image_label.pixmap() is not None
@@ -978,8 +978,8 @@ def test_status_overlay_keeper_button_updates_session(qapp, portrait_image, land
     )
 
     # Get the ImageWidget and its overlay
-    image_widget = window.viewing_area.current_widget
-    assert image_widget is not None
+    assert len(window.viewing_area.image_widgets) == 1
+    image_widget = window.viewing_area.image_widgets[0]
     overlay = image_widget.overlay
 
     # Initial status should be unmarked
@@ -1017,8 +1017,8 @@ def test_status_overlay_delete_button_updates_session(qapp, portrait_image, land
     )
 
     # Get the ImageWidget and its overlay
-    image_widget = window.viewing_area.current_widget
-    assert image_widget is not None
+    assert len(window.viewing_area.image_widgets) == 1
+    image_widget = window.viewing_area.image_widgets[0]
     overlay = image_widget.overlay
 
     # Initial status should be unmarked
@@ -1056,8 +1056,8 @@ def test_status_overlay_clear_button_updates_session(qapp, portrait_image, lands
     )
 
     # Get the ImageWidget and its overlay
-    image_widget = window.viewing_area.current_widget
-    assert image_widget is not None
+    assert len(window.viewing_area.image_widgets) == 1
+    image_widget = window.viewing_area.image_widgets[0]
     overlay = image_widget.overlay
 
     from winnow.core.session import PhotoStatus
@@ -1101,8 +1101,8 @@ def test_switching_between_images_updates_widget(qapp, portrait_image, landscape
     )
 
     # Capture first ImageWidget
-    first_image_widget = window.viewing_area.current_widget
-    assert first_image_widget is not None
+    assert len(window.viewing_area.image_widgets) == 1
+    first_image_widget = window.viewing_area.image_widgets[0]
     assert first_image_widget.path == first_widget.path
 
     # Click second thumbnail
@@ -1118,8 +1118,8 @@ def test_switching_between_images_updates_widget(qapp, portrait_image, landscape
     )
 
     # Verify new ImageWidget was created
-    second_image_widget = window.viewing_area.current_widget
-    assert second_image_widget is not None
+    assert len(window.viewing_area.image_widgets) == 1
+    second_image_widget = window.viewing_area.image_widgets[0]
     assert second_image_widget.path == second_widget.path
     assert second_image_widget is not first_image_widget
 
@@ -1170,8 +1170,8 @@ def test_status_change_via_overlay_updates_thumbnail_border_keeper(
     assert "border: 3px solid #2196F3" in first_widget.styleSheet()
 
     # Get ImageWidget and click keeper button
-    image_widget = window.viewing_area.current_widget
-    assert image_widget is not None
+    assert len(window.viewing_area.image_widgets) == 1
+    image_widget = window.viewing_area.image_widgets[0]
     overlay = image_widget.overlay
 
     overlay.btn_keeper.click()
@@ -1230,8 +1230,8 @@ def test_status_change_via_overlay_updates_thumbnail_border_delete(
     assert "border: 3px solid #2196F3" in first_widget.styleSheet()
 
     # Get ImageWidget and click delete button
-    image_widget = window.viewing_area.current_widget
-    assert image_widget is not None
+    assert len(window.viewing_area.image_widgets) == 1
+    image_widget = window.viewing_area.image_widgets[0]
     overlay = image_widget.overlay
 
     overlay.btn_delete.click()

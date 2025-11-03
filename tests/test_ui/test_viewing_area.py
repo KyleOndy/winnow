@@ -84,11 +84,11 @@ def test_viewing_area_creates_image_widget_for_single_path(qapp, portrait_image)
     # Call with single path
     viewing_area.set_images([portrait_image])
 
-    # Check that current_widget is an ImageWidget
-    assert viewing_area.current_widget is not None
-    assert isinstance(viewing_area.current_widget, ImageWidget)
-    assert viewing_area.current_widget.path == portrait_image
-    assert viewing_area.current_widget.session == session
+    # Check that image_widgets list has one widget
+    assert len(viewing_area.image_widgets) == 1
+    assert isinstance(viewing_area.image_widgets[0], ImageWidget)
+    assert viewing_area.image_widgets[0].path == portrait_image
+    assert viewing_area.image_widgets[0].session == session
 
     # Check empty label is hidden
     assert viewing_area.empty_label.isHidden()
@@ -101,20 +101,20 @@ def test_viewing_area_clears_widget_on_selection_change(qapp, portrait_image, la
 
     # Set first image
     viewing_area.set_images([portrait_image])
-    first_widget = viewing_area.current_widget
-    assert first_widget is not None
+    assert len(viewing_area.image_widgets) == 1
+    first_widget = viewing_area.image_widgets[0]
     assert first_widget.path == portrait_image
 
     # Set different image
     viewing_area.set_images([landscape_image])
-    second_widget = viewing_area.current_widget
-    assert second_widget is not None
+    assert len(viewing_area.image_widgets) == 1
+    second_widget = viewing_area.image_widgets[0]
     assert second_widget.path == landscape_image
     assert second_widget is not first_widget
 
-    # Set empty list - should clear widget and show empty label
+    # Set empty list - should clear widget list and show empty label
     viewing_area.set_images([])
-    assert viewing_area.current_widget is None
+    assert len(viewing_area.image_widgets) == 0
     assert not viewing_area.empty_label.isHidden()
 
 

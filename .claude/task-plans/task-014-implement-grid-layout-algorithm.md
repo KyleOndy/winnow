@@ -71,6 +71,7 @@ def test_calculate_grid_layout_nine_photos()  # Verifies pattern continues
 ```
 
 Each test verifies:
+
 - Correct number of positions returned
 - Exact (row, col) values match expected layout
 - Return type is `list[tuple[int, int]]`
@@ -88,15 +89,18 @@ Not needed - this is pure algorithmic logic testable entirely through unit tests
 ## Risks and Unknowns
 
 **Technical considerations:**
+
 - Method is pure calculation with no side effects - low risk
 - Well-defined requirements leave no ambiguity
 - No external dependencies or I/O operations
 
 **Performance:**
+
 - O(n) complexity for n photos - negligible overhead
 - Simple arithmetic operations only (division and modulo)
 
 **Future compatibility:**
+
 - Method signature designed to be called from `set_images()` in next task
 - Return type `list[tuple[int, int]]` matches QGridLayout.addWidget(widget, row, col) API perfectly
 

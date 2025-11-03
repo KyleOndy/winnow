@@ -1,12 +1,5 @@
 # Tasks
 
-## Implement SynchronizedViewController
-
-Create SynchronizedViewController class in ui/viewing_area.py that tracks
-multiple ImageWidget instances, connects to zoom_changed/pan_changed signals,
-broadcasts zoom/pan changes to all widgets except sender, and handles widget
-addition and clearing.
-
 ## Update ViewingArea for comparison mode
 
 Modify ViewingArea.set_images() to handle 2+ selected photos by calculating

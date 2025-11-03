@@ -13,6 +13,55 @@ from winnow.core.session import Session
 from winnow.ui.image_widget import ImageWidget
 
 
+class SynchronizedViewController:
+    """Manages synchronized zoom and pan across multiple ImageWidgets.
+
+    Tracks multiple ImageWidget instances and broadcasts zoom/pan changes
+    to all widgets except the sender to prevent feedback loops.
+    """
+
+    def __init__(self) -> None:
+        """Initialize with empty widget list."""
+        self.widgets: list[ImageWidget] = []
+
+    def add_widget(self, widget: ImageWidget) -> None:
+        """Add widget to synchronization group and connect signals.
+
+        Args:
+            widget: ImageWidget to add to synchronized group.
+        """
+        self.widgets.append(widget)
+        widget.zoom_changed.connect(lambda level: self.on_zoom_changed(widget, level))
+        widget.pan_changed.connect(lambda x, y: self.on_pan_changed(widget, x, y))
+
+    def clear(self) -> None:
+        """Clear all tracked widgets."""
+        self.widgets.clear()
+
+    def on_zoom_changed(self, sender: ImageWidget, zoom_level: float) -> None:
+        """Broadcast zoom change to all widgets except sender.
+
+        Args:
+            sender: Widget that initiated the zoom change.
+            zoom_level: New zoom level to apply.
+        """
+        for widget in self.widgets:
+            if widget is not sender:
+                widget.set_zoom(zoom_level, emit_signal=False)
+
+    def on_pan_changed(self, sender: ImageWidget, offset_x: int, offset_y: int) -> None:
+        """Broadcast pan change to all widgets except sender.
+
+        Args:
+            sender: Widget that initiated the pan change.
+            offset_x: Horizontal pan offset.
+            offset_y: Vertical pan offset.
+        """
+        for widget in self.widgets:
+            if widget is not sender:
+                widget.set_pan(offset_x, offset_y, emit_signal=False)
+
+
 class ViewingArea(QWidget):
     """Viewing area widget for displaying selected photos.
 
@@ -36,7 +85,8 @@ class ViewingArea(QWidget):
         super().__init__()
 
         self.session = session
-        self.current_widget: ImageWidget | None = None
+        self.image_widgets: list[ImageWidget] = []
+        self.sync_controller = SynchronizedViewController()
 
         # Grid layout for future single/multi-image display
         layout = QGridLayout(self)
@@ -49,14 +99,16 @@ class ViewingArea(QWidget):
         layout.addWidget(self.empty_label, 0, 0)
 
     def clear_widgets(self) -> None:
-        """Clear any currently displayed image widgets.
+        """Clear all currently displayed image widgets.
 
-        Removes the widget from the layout and schedules it for deletion.
+        Removes all widgets from the layout and schedules them for deletion.
+        Also clears the synchronization controller.
         """
-        if self.current_widget is not None:
-            self.layout().removeWidget(self.current_widget)
-            self.current_widget.deleteLater()
-            self.current_widget = None
+        for widget in self.image_widgets:
+            self.layout().removeWidget(widget)
+            widget.deleteLater()
+        self.image_widgets.clear()
+        self.sync_controller.clear()
 
     def calculate_grid_layout(self, count: int) -> list[tuple[int, int]]:
         """Calculate grid positions for displaying multiple photos.
@@ -101,7 +153,7 @@ class ViewingArea(QWidget):
             paths: List of Path objects for selected images.
                    Empty list shows the empty state message.
         """
-        # Clear any existing widget
+        # Clear any existing widgets
         self.clear_widgets()
 
         if len(paths) == 0:
@@ -116,7 +168,7 @@ class ViewingArea(QWidget):
             widget.overlay.status_changed.connect(lambda: self.photo_status_changed.emit(paths[0]))
 
             self.layout().addWidget(widget, 0, 0)
-            self.current_widget = widget
+            self.image_widgets.append(widget)
         else:
             # Multiple images: hide empty state (future comparison mode)
             self.empty_label.hide()
