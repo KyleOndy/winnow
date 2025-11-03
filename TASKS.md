@@ -1,12 +1,5 @@
 # Tasks
 
-## Implement MainWindow skeleton
-
-Create ui/main_window.py with QMainWindow containing vertical layout, session
-initialization from directory path, placeholder ViewingArea (top), placeholder
-ThumbnailStrip (bottom), and window close event handler stub. This establishes
-the main application container.
-
 ## Implement ThumbnailWidget with status borders
 
 Create ThumbnailWidget class in ui/thumbnail_strip.py that displays QPixmap
