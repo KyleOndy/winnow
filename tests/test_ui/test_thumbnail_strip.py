@@ -1,5 +1,8 @@
 """Tests for ThumbnailStrip zoom slider functionality."""
 
+import shutil
+import time
+
 import pytest
 
 from winnow.core.session import PhotoStatus, Session
@@ -279,3 +282,66 @@ def test_zoom_with_multiple_selection(qapp, test_images):
 
     # Verify thumbnails were regenerated
     assert len(strip.thumbnail_widgets) == 3
+
+
+@pytest.mark.slow
+def test_zoom_performance_200_thumbnails(
+    qapp, tmp_path, portrait_image, landscape_image, square_image
+):
+    """Test that zoom regeneration completes under 1s for 200 thumbnails.
+
+    This validates the improved performance target of 1s (down from 2s baseline)
+    for regenerating thumbnails when zoom changes. Tests the Phase 7 optimization
+    where widgets are updated in-place rather than fully recreated.
+
+    Marked as slow because it generates and processes 200 test images.
+    """
+    # Create test directory with 200 images (mix of orientations)
+    test_dir = tmp_path / "photos"
+    test_dir.mkdir()
+
+    image_paths = []
+
+    # Copy portrait images (67 copies)
+    for i in range(67):
+        dest = test_dir / f"portrait_{i:03d}.jpg"
+        shutil.copy(portrait_image, dest)
+        image_paths.append(dest)
+
+    # Copy landscape images (67 copies)
+    for i in range(67):
+        dest = test_dir / f"landscape_{i:03d}.jpg"
+        shutil.copy(landscape_image, dest)
+        image_paths.append(dest)
+
+    # Copy square images (66 copies)
+    for i in range(66):
+        dest = test_dir / f"square_{i:03d}.jpg"
+        shutil.copy(square_image, dest)
+        image_paths.append(dest)
+
+    # Verify we have exactly 200 images
+    assert len(image_paths) == 200
+
+    # Initialize session and thumbnail strip
+    session = Session(directory=test_dir, images=image_paths)
+    thumbnailer = Thumbnailer(size=150)
+    strip = ThumbnailStrip(session, thumbnailer)
+
+    # Verify initial setup
+    assert len(strip.thumbnail_widgets) == 200
+
+    # Measure zoom operation performance (150px -> 300px)
+    start = time.perf_counter()
+    strip.zoom_slider.setValue(300)
+    strip.zoom_slider.sliderReleased.emit()
+    elapsed = time.perf_counter() - start
+
+    # Assert performance target: < 1.0 second (improved from 2s baseline)
+    assert elapsed < 1.0, f"Zoom regeneration took {elapsed:.3f}s, expected < 1.0s"
+
+    # Verify all thumbnails were regenerated
+    assert len(strip.thumbnail_widgets) == 200
+
+    # Verify thumbnailer size was updated
+    assert thumbnailer.size == 300

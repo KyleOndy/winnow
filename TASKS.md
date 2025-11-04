@@ -1,12 +1,5 @@
 # Tasks
 
-## Write thumbnail zoom tests
-
-Create tests for slider changing thumbnail size, regeneration completing under
-1s for 200 thumbnails (improved from 2s target), thumbnails maintaining aspect
-ratio at different sizes, and edge cases at min/max zoom values. Validates
-Phase 7 completion.
-
 ## Verify visual polish
 
 Check color scheme consistency (status colors, selection highlights), spacing

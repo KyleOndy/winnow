@@ -66,6 +66,7 @@ def regenerate_thumbnail(self, pixmap: QPixmap) -> None:
 ```
 
 **Why this approach:**
+
 - Reuses existing QLabel.setPixmap() and setFixedSize() methods
 - Calls update_appearance() to preserve border styling
 - Simple, focused method that does one thing well
@@ -74,6 +75,7 @@ def regenerate_thumbnail(self, pixmap: QPixmap) -> None:
 ### Step 2: Refactor on_zoom_changed() to use in-place updates
 
 **Current approach (lines 479-534):**
+
 1. Show busy cursor
 2. Get new size from slider
 3. Update thumbnailer size
@@ -86,6 +88,7 @@ def regenerate_thumbnail(self, pixmap: QPixmap) -> None:
 10. Restore cursor
 
 **New approach:**
+
 1. Show busy cursor
 2. Get new size from slider
 3. Update thumbnailer size
@@ -99,6 +102,7 @@ def regenerate_thumbnail(self, pixmap: QPixmap) -> None:
 8. Restore cursor
 
 **Key changes:**
+
 - Remove `deleteLater()` and widget clearing loop (lines 504-509)
 - Replace widget recreation loop with widget update loop
 - Call `widget.regenerate_thumbnail(pixmap)` instead of creating new widgets
@@ -130,6 +134,7 @@ This ensures correctness while optimizing the common case.
 ### Automated Tests
 
 All 12 existing tests in `test_thumbnail_strip.py` should continue to pass:
+
 - `test_zoom_slider_exists_and_enabled` - No changes needed
 - `test_zoom_slider_updates_thumbnailer_size` - No changes needed
 - `test_zoom_slider_regenerates_thumbnails` - Should still pass (verifies pixmaps change)
@@ -184,12 +189,14 @@ python -m winnow ~/Pictures/test-photos
 ## Performance Improvement
 
 **Before:** Destroy and recreate 200 widgets
+
 - 200 × `deleteLater()` calls
 - 200 × `ThumbnailWidget()` constructor calls
 - 200 × layout add/remove operations
 - Qt widget lifecycle overhead
 
 **After:** Update 200 widgets in-place
+
 - 200 × `setPixmap()` calls (lightweight)
 - 200 × `setFixedSize()` calls (lightweight)
 - No widget destruction or creation
