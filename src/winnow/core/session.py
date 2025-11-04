@@ -135,3 +135,16 @@ class Session:
         if self.image_cache is None:
             return None
         return self.image_cache.get(path)
+
+    def get_zoom_pyramid(self, path: Path) -> dict[float, QPixmap] | None:
+        """Get pre-generated zoom pyramid from cache.
+
+        Args:
+            path: Path to the image file.
+
+        Returns:
+            Dictionary of zoom levels to QPixmaps, or None if not available.
+        """
+        if self.image_cache is None:
+            return None
+        return self.image_cache.get_pyramid(path)

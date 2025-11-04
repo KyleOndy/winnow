@@ -125,7 +125,9 @@ class MainWindow(QMainWindow):
             total: Total number of images to load
         """
         percentage = (loaded / total * 100) if total > 0 else 0
-        self.loading_label.setText(f"Loading images: {loaded}/{total} ({percentage:.1f}%)")
+        self.loading_label.setText(
+            f"Loading images + pyramids: {loaded}/{total} ({percentage:.1f}%)"
+        )
 
         # Update memory usage
         if self.session.image_cache:

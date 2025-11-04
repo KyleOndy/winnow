@@ -345,32 +345,20 @@ def test_zoom_to_fit_button_sets_zoom_one(qapp, portrait_image):
 
 
 def test_zoom_to_100_calculates_correct_zoom(qapp, portrait_image):
-    """Test that 100% button calculates correct zoom level for 1:1 pixel ratio."""
+    """Test that 100% button returns zoom level for TRUE 1:1 pixel ratio."""
     session = Session(directory=portrait_image.parent, images=[portrait_image])
     viewing_area = ViewingArea(session)
 
     # Set image
     viewing_area.set_images([portrait_image])
-    widget = viewing_area.image_widgets[0]
-
-    # Calculate expected zoom for 1:1 pixel ratio
-    # Since update_display does: new_size = original_size * zoom_level
-    # For 1:1 we need: original_size * zoom_level = target_size
-    # Therefore: zoom_level = target_size / original_size
-    original_size = widget.original_pixmap.size()
-    target_size = widget.size()
-
-    # Use the smaller ratio to ensure image fits on screen
-    expected_zoom = min(
-        target_size.width() / original_size.width(),
-        target_size.height() / original_size.height(),
-    )
 
     # Calculate what the overlay will calculate
     calculated_zoom = viewing_area.zoom_overlay.calculate_zoom_to_100()
 
-    # Should match our calculation
-    assert calculated_zoom == pytest.approx(expected_zoom)
+    # For TRUE 100% display, zoom_level should be ~1.0
+    # (update_display does: original_size * zoom_level for zoom != 1.0)
+    # We use 1.01 to avoid triggering fit mode at exactly 1.0
+    assert calculated_zoom == pytest.approx(1.01, rel=0.01)
 
 
 def test_zoom_to_100_button_applies_zoom(qapp, portrait_image):

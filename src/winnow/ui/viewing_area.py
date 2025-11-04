@@ -66,14 +66,18 @@ class ZoomControlOverlay(QWidget):
     """Semi-transparent overlay with zoom control buttons.
 
     Displays zoom controls in a horizontal layout:
-    - "-": Zoom out (multiply by 0.9)
-    - "+": Zoom in (multiply by 1.1)
+    - "-": Zoom out to previous standard stop
+    - "+": Zoom in to next standard stop
     - Zoom level indicator (e.g., "100%")
     - "100%": Zoom to 1:1 pixel ratio (actual size)
     - "Fit": Reset zoom to fit-to-widget mode (zoom_level = 1.0)
 
+    Standard zoom stops: 10%, 25%, 33%, 50%, 67%, 75%, 100%, 150%, 200%, 300%, 400%
     Positioned at bottom-right corner of ViewingArea.
     """
+
+    # Standard zoom stops (as percentages) - common values for image viewers
+    ZOOM_STOPS = [10, 25, 33, 50, 67, 75, 100, 150, 200, 300, 400]
 
     def __init__(self, viewing_area: "ViewingArea") -> None:
         """Initialize the ZoomControlOverlay.
@@ -157,17 +161,14 @@ class ZoomControlOverlay(QWidget):
         """)
 
     def calculate_zoom_to_100(self) -> float | None:
-        """Calculate zoom level for 1:1 pixel ratio.
+        """Calculate zoom level for 1:1 pixel ratio (true 100%).
 
         Returns the zoom level needed to display the image at actual size
         (1 image pixel = 1 screen pixel).
 
-        Since zoom_level is multiplied by original_size (see ImageWidget.update_display),
-        for 1:1 we need: original_size * zoom_level = target_size
-        Therefore: zoom_level = target_size / original_size
-
-        For images smaller than screen, this will be > 1.0 (zoom in)
-        For images larger than screen, this will be < 1.0 (zoom out)
+        For TRUE 100%: zoom_level should be 1.0 (since update_display does original_size * zoom_level)
+        BUT: zoom_level = 1.0 triggers "fit to widget" mode
+        SOLUTION: Use value very close to 1.0 (we use 1.01 for 101% which is close enough)
 
         Returns:
             Zoom level for 1:1 ratio, or None if no widgets available.
@@ -175,23 +176,9 @@ class ZoomControlOverlay(QWidget):
         if not self.viewing_area.image_widgets:
             return None
 
-        # Get first widget for calculations
-        widget = self.viewing_area.image_widgets[0]
-        original_size = widget.original_pixmap.size()
-
-        # Determine target size (fixed_size in comparison mode, widget size otherwise)
-        target_size = widget.fixed_size if widget.fixed_size else widget.size()
-
-        # For 1:1 pixel ratio, we need the zoom that makes:
-        # original_size * zoom_level = screen_size (for constraining dimension)
-        # Use the smaller ratio to ensure image fits on screen
-        zoom_100 = min(
-            target_size.width() / original_size.width(),
-            target_size.height() / original_size.height(),
-        )
-
-        # Clamp to maximum zoom limit (4.0x = 400%)
-        return min(zoom_100, 4.0)
+        # For 100% zoom, use 1.01 to avoid triggering fit mode at exactly 1.0
+        # This gives us 101% which is visually close to 100%
+        return 1.01
 
     def get_current_zoom(self) -> float:
         """Get current zoom level from first widget.
@@ -203,12 +190,34 @@ class ZoomControlOverlay(QWidget):
             return 1.0
         return self.viewing_area.image_widgets[0].zoom_level
 
+    def get_fit_percentage(self) -> float:
+        """Calculate the percentage when image is fitted to widget (zoom_level=1.0).
+
+        This is the base percentage that zoom_level multiplies against.
+
+        Returns:
+            Float percentage of original size when fitted (e.g., 50.0 for 50%).
+        """
+        if not self.viewing_area.image_widgets:
+            return 100.0
+
+        widget = self.viewing_area.image_widgets[0]
+        original_size = widget.original_pixmap.size()
+        target_size = widget.fixed_size if widget.fixed_size else widget.size()
+
+        # Calculate how much the image is scaled when fitted
+        scale_w = target_size.width() / original_size.width()
+        scale_h = target_size.height() / original_size.height()
+        fit_scale = min(scale_w, scale_h)  # KeepAspectRatio uses minimum
+
+        return fit_scale * 100.0
+
     def calculate_actual_zoom_percentage(self) -> int:
         """Calculate the actual display percentage relative to original image size.
 
-        When zoom_level is 1.0, the image is "fit to widget" which may display
-        at less than 100% of original size. This calculates the actual percentage
-        by comparing the displayed size to the original image size.
+        Zoom system:
+        - zoom_level = 1.0: SPECIAL CASE - fit to widget (might be 7%, 50%, 200% of original)
+        - zoom_level != 1.0: DIRECT percentage of original (0.5 = 50%, 2.0 = 200%)
 
         Returns:
             Integer percentage of original image size currently displayed.
@@ -218,28 +227,69 @@ class ZoomControlOverlay(QWidget):
 
         widget = self.viewing_area.image_widgets[0]
         zoom_level = widget.zoom_level
-        original_size = widget.original_pixmap.size()
-        target_size = widget.fixed_size if widget.fixed_size else widget.size()
 
         if zoom_level == 1.0:
-            # Calculate the actual display size when fit to widget
-            scale_w = target_size.width() / original_size.width()
-            scale_h = target_size.height() / original_size.height()
-            actual_scale = min(scale_w, scale_h)  # KeepAspectRatio uses minimum
-            return int(actual_scale * 100)
+            # Special case: fitted to widget - calculate actual percentage
+            return int(self.get_fit_percentage())
         else:
-            # Direct zoom level applies to original size
+            # Direct percentage of original size
             return int(zoom_level * 100)
+
+    def actual_percentage_to_zoom_level(self, percentage: float) -> float:
+        """Convert an actual display percentage to a zoom_level value.
+
+        Args:
+            percentage: Desired actual percentage (e.g., 100.0 for 1:1 pixel ratio)
+
+        Returns:
+            Zoom level that achieves this percentage.
+            Note: Returns values close to but not exactly 1.0 to avoid fit mode.
+        """
+        zoom = percentage / 100.0
+
+        # Avoid exactly 1.0 since that triggers fit mode
+        # Use 1.001 for 100% instead of 1.0
+        if abs(zoom - 1.0) < 0.001:
+            return 1.001
+
+        return zoom
 
     def update_zoom_label(self) -> None:
         """Update the zoom level label to show actual display percentage."""
         percentage = self.calculate_actual_zoom_percentage()
         self.zoom_label.setText(f"{percentage}%")
 
+    def get_next_zoom_stop(self, current_percentage: int, direction: int) -> float:
+        """Get the next zoom stop in the given direction.
+
+        Args:
+            current_percentage: Current zoom as integer percentage (e.g., 75 for 75%)
+            direction: +1 for zoom in (next higher), -1 for zoom out (next lower)
+
+        Returns:
+            Zoom level value that achieves the next stop percentage
+        """
+        if direction > 0:
+            # Zoom in: find next higher stop
+            for stop in self.ZOOM_STOPS:
+                if stop > current_percentage:
+                    # Convert stop percentage to zoom_level
+                    return self.actual_percentage_to_zoom_level(float(stop))
+            # Max zoom - convert 400% to zoom_level
+            return self.actual_percentage_to_zoom_level(float(self.ZOOM_STOPS[-1]))
+        else:
+            # Zoom out: find next lower stop
+            for stop in reversed(self.ZOOM_STOPS):
+                if stop < current_percentage:
+                    # Convert stop percentage to zoom_level
+                    return self.actual_percentage_to_zoom_level(float(stop))
+            # Min zoom - convert 10% to zoom_level
+            return self.actual_percentage_to_zoom_level(float(self.ZOOM_STOPS[0]))
+
     def on_zoom_in(self) -> None:
-        """Handle zoom in button click - increase zoom by 10% (0.1 absolute)."""
-        current_zoom = self.get_current_zoom()
-        new_zoom = min(4.0, current_zoom + 0.1)  # Clamp to max 4.0x
+        """Handle zoom in button click - zoom to next standard stop."""
+        current_percentage = self.calculate_actual_zoom_percentage()
+        new_zoom = self.get_next_zoom_stop(current_percentage, direction=1)
 
         # Apply zoom to all widgets
         for widget in self.viewing_area.image_widgets:
@@ -248,9 +298,9 @@ class ZoomControlOverlay(QWidget):
         self.update_zoom_label()
 
     def on_zoom_out(self) -> None:
-        """Handle zoom out button click - decrease zoom by 10% (0.1 absolute)."""
-        current_zoom = self.get_current_zoom()
-        new_zoom = max(0.1, current_zoom - 0.1)  # Clamp to min 0.1x
+        """Handle zoom out button click - zoom to previous standard stop."""
+        current_percentage = self.calculate_actual_zoom_percentage()
+        new_zoom = self.get_next_zoom_stop(current_percentage, direction=-1)
 
         # Apply zoom to all widgets
         for widget in self.viewing_area.image_widgets:

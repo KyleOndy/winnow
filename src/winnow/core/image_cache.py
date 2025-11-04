@@ -28,13 +28,14 @@ class ImageLoadTask(QRunnable):
         self.setAutoDelete(True)
 
     def run(self) -> None:
-        """Load the image and notify the cache."""
+        """Load the image, generate zoom pyramid, and notify the cache."""
         try:
             pixmap = self._load_image()
-            self.cache._on_image_loaded(self.path, pixmap, success=True)
+            pyramid = self._generate_zoom_pyramid(pixmap)
+            self.cache._on_image_loaded(self.path, pixmap, pyramid, success=True)
         except Exception as e:
             print(f"Failed to load {self.path}: {e}")
-            self.cache._on_image_loaded(self.path, None, success=False)
+            self.cache._on_image_loaded(self.path, None, None, success=False)
 
     def _load_image(self) -> QPixmap:
         """Load full-resolution image with EXIF orientation applied.
@@ -74,6 +75,31 @@ class ImageLoadTask(QRunnable):
 
         return QPixmap.fromImage(qimage)
 
+    def _generate_zoom_pyramid(self, original_pixmap: QPixmap) -> dict[float, QPixmap]:
+        """Generate pre-scaled images at standard zoom levels.
+
+        Args:
+            original_pixmap: The full-resolution image to scale
+
+        Returns:
+            Dictionary mapping zoom levels to pre-scaled QPixmaps
+        """
+        from PySide6.QtCore import Qt
+
+        pyramid = {}
+        zoom_levels = [0.25, 0.33, 0.5, 0.67, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0]
+
+        for zoom_level in zoom_levels:
+            new_size = original_pixmap.size() * zoom_level
+            scaled = original_pixmap.scaled(
+                new_size,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            pyramid[zoom_level] = scaled
+
+        return pyramid
+
 
 class ImageCache(QObject):
     """In-memory cache for full-resolution images with parallel loading.
@@ -106,6 +132,10 @@ class ImageCache(QObject):
 
         # Cache storage: path -> pixmap
         self._cache: dict[Path, QPixmap] = {}
+
+        # Pyramid cache: path -> {zoom_level -> pixmap}
+        # Pre-generated zoom levels: 0.25, 0.33, 0.5, 0.67, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0
+        self._pyramid_cache: dict[Path, dict[float, QPixmap]] = {}
 
         # Loading state
         self._loaded_count = 0
@@ -178,12 +208,19 @@ class ImageCache(QObject):
         """
         return (self._loaded_count, self._total_count)
 
-    def _on_image_loaded(self, path: Path, pixmap: QPixmap | None, success: bool) -> None:
+    def _on_image_loaded(
+        self,
+        path: Path,
+        pixmap: QPixmap | None,
+        pyramid: dict[float, QPixmap] | None,
+        success: bool,
+    ) -> None:
         """Callback when an image load task completes.
 
         Args:
             path: Path to the loaded image
             pixmap: Loaded QPixmap, or None if loading failed
+            pyramid: Pre-generated zoom pyramid, or None if loading failed
             success: Whether the load was successful
         """
         if self._is_cancelled:
@@ -191,6 +228,8 @@ class ImageCache(QObject):
 
         if success and pixmap is not None:
             self._cache[path] = pixmap
+            if pyramid is not None:
+                self._pyramid_cache[path] = pyramid
 
         self._loaded_count += 1
 
@@ -202,22 +241,41 @@ class ImageCache(QObject):
             self._is_loading = False
             self.loading_complete.emit()
 
+    def get_pyramid(self, path: Path) -> dict[float, QPixmap] | None:
+        """Get pre-generated zoom pyramid for an image.
+
+        Args:
+            path: Path to the image file
+
+        Returns:
+            Dictionary of zoom levels to pixmaps, or None if not cached
+        """
+        return self._pyramid_cache.get(path)
+
     def clear(self) -> None:
-        """Clear all cached images from memory."""
+        """Clear all cached images and pyramids from memory."""
         self._cache.clear()
+        self._pyramid_cache.clear()
         self._loaded_count = 0
         self._is_loading = False
 
     def get_memory_usage_mb(self) -> float:
-        """Estimate memory usage of cached images in megabytes.
+        """Estimate memory usage of cached images and pyramids in megabytes.
 
         Returns:
             Estimated memory usage in MB
         """
         total_bytes = 0
+
+        # Count original images
         for pixmap in self._cache.values():
             # Estimate: width * height * bytes_per_pixel
             # Assuming RGB888 (3 bytes per pixel) or RGBA8888 (4 bytes per pixel)
             total_bytes += pixmap.width() * pixmap.height() * 4
+
+        # Count pyramid images
+        for pyramid in self._pyramid_cache.values():
+            for pixmap in pyramid.values():
+                total_bytes += pixmap.width() * pixmap.height() * 4
 
         return total_bytes / (1024 * 1024)

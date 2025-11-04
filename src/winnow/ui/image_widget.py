@@ -58,8 +58,16 @@ class ImageWidget(QWidget):
         self.pan_offset = QPoint(0, 0)
         self.last_mouse_pos: QPoint | None = None
 
+        # Scaled image cache - prevents re-scaling on every pan
+        self.scaled_pixmap_cache: QPixmap | None = None
+        self.cached_zoom_level: float | None = None
+
         # Load full-resolution image (from cache if available, otherwise from disk)
         self.original_pixmap = self.load_full_image()
+
+        # Load pre-generated zoom pyramid from cache (generated during initial load)
+        # Falls back to empty dict if not available (will generate on-demand)
+        self.zoom_pyramid = self.session.get_zoom_pyramid(self.path) or {}
 
         # Build UI
         self.setup_ui()
@@ -142,14 +150,13 @@ class ImageWidget(QWidget):
     def update_display(self) -> None:
         """Update the displayed image based on current zoom and pan state.
 
-        At zoom_level 1.0, fits the image to the available size (widget or fixed_size)
-        while maintaining aspect ratio. At other zoom levels, scales by the zoom factor
-        and clips to the widget bounds to prevent the window from expanding.
+        PERFORMANCE OPTIMIZED: Caches the scaled image to avoid re-scaling on every pan.
+        - At zoom_level 1.0: fits image to widget, uses SmoothTransformation
+        - At other zoom levels: scales once and caches, reuses cache for panning
+        - Only re-scales when zoom level changes
 
         If fixed_size is set, constrains the image to fit within that uniform size,
         ensuring all images in a grid have the same display dimensions.
-
-        Uses FastTransformation for interactive performance with large images.
         """
         # Determine the target size to fit within
         target_size = self.fixed_size if self.fixed_size is not None else self.size()
@@ -162,20 +169,32 @@ class ImageWidget(QWidget):
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
             )
+            # Reset cache since we're at fit-to-widget mode
+            self.scaled_pixmap_cache = None
+            self.cached_zoom_level = None
+            self.image_label.setPixmap(scaled)
         else:
-            # Zoomed view - use FastTransformation for responsive interactive zoom
-            # Quality difference is minimal and performance is 10-100x faster
-            new_size = self.original_pixmap.size() * self.zoom_level
-            scaled = self.original_pixmap.scaled(
-                new_size,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.FastTransformation,
-            )
+            # Check if we need to re-scale (zoom level changed)
+            if self.cached_zoom_level != self.zoom_level:
+                # Try to use pre-cached zoom pyramid first (instant + high quality!)
+                if self.zoom_level in self.zoom_pyramid:
+                    self.scaled_pixmap_cache = self.zoom_pyramid[self.zoom_level]
+                else:
+                    # Not in pyramid, scale on-demand with FastTransformation
+                    new_size = self.original_pixmap.size() * self.zoom_level
+                    self.scaled_pixmap_cache = self.original_pixmap.scaled(
+                        new_size,
+                        Qt.AspectRatioMode.KeepAspectRatio,
+                        Qt.TransformationMode.FastTransformation,
+                    )
+                self.cached_zoom_level = self.zoom_level
 
-            # When zoomed, crop the pixmap to the widget size to prevent expansion
-            # This ensures the window stays the same size and we only see a portion
+            # Use cached scaled image for display (FAST - no scaling!)
+            scaled = self.scaled_pixmap_cache
+
+            # When zoomed, crop the cached pixmap to viewport
+            # This is MUCH faster than scaling because we're just copying pixels
             if scaled.width() > target_size.width() or scaled.height() > target_size.height():
-                # Calculate the crop rectangle centered on pan_offset
                 from PySide6.QtCore import QRect
 
                 # Center point (accounting for pan offset)
@@ -188,27 +207,47 @@ class ImageWidget(QWidget):
                 crop_width = min(target_size.width(), scaled.width() - crop_x)
                 crop_height = min(target_size.height(), scaled.height() - crop_y)
 
-                # Crop the pixmap
-                scaled = scaled.copy(QRect(crop_x, crop_y, crop_width, crop_height))
-
-        self.image_label.setPixmap(scaled)
+                # Crop the cached pixmap (FAST operation)
+                displayed = scaled.copy(QRect(crop_x, crop_y, crop_width, crop_height))
+                self.image_label.setPixmap(displayed)
+            else:
+                # Scaled image fits in viewport, display directly
+                self.image_label.setPixmap(scaled)
 
     def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802
         """Handle mouse wheel for zoom.
 
-        Scroll up zooms in (+10%), scroll down zooms out (-10%).
-        Zoom is clamped to the range [0.1, 4.0].
+        Scroll up zooms in to next stop, scroll down zooms out to previous stop.
+        Uses standard zoom stops: 10%, 25%, 33%, 50%, 67%, 75%, 100%, 150%, 200%, 300%, 400%
 
         Args:
             event: The wheel event containing scroll direction.
         """
+        # Standard zoom stops (as percentages)
+        zoom_stops = [10, 25, 33, 50, 67, 75, 100, 150, 200, 300, 400]
+
+        # Get current zoom as percentage
+        current_percentage = int(self.zoom_level * 100)
+
         # Determine zoom direction
         delta = event.angleDelta().y()
-        zoom_increment = 0.1 if delta > 0 else -0.1
+        direction = 1 if delta > 0 else -1
 
-        # Calculate new zoom level
-        new_zoom = self.zoom_level + zoom_increment
-        new_zoom = max(0.1, min(4.0, new_zoom))  # Clamp to 0.1x - 4.0x (400%)
+        # Find next zoom stop
+        if direction > 0:
+            # Zoom in: find next higher stop
+            new_zoom = zoom_stops[-1] / 100.0  # Default to max
+            for stop in zoom_stops:
+                if stop > current_percentage:
+                    new_zoom = stop / 100.0
+                    break
+        else:
+            # Zoom out: find next lower stop
+            new_zoom = zoom_stops[0] / 100.0  # Default to min
+            for stop in reversed(zoom_stops):
+                if stop < current_percentage:
+                    new_zoom = stop / 100.0
+                    break
 
         self.set_zoom(new_zoom, emit_signal=True)
 

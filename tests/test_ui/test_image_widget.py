@@ -61,11 +61,11 @@ def test_image_widget_synchronized_flag(qapp, portrait_image):
 
 
 def test_zoom_wheel_event_zoom_in(qapp, portrait_image):
-    """Test that mouse wheel scroll up increases zoom level."""
+    """Test that mouse wheel scroll up increases zoom level to next stop."""
     session = Session(directory=portrait_image.parent, images=[portrait_image])
     widget = ImageWidget(portrait_image, session)
 
-    # Initial zoom is 1.0
+    # Initial zoom is 1.0 (100%)
     assert widget.zoom_level == 1.0
 
     # Simulate wheel scroll up (positive delta)
@@ -73,16 +73,16 @@ def test_zoom_wheel_event_zoom_in(qapp, portrait_image):
     event.angleDelta.return_value = Mock(y=Mock(return_value=120))
     widget.wheelEvent(event)
 
-    # Zoom should increase by factor of 1.1
-    assert widget.zoom_level == pytest.approx(1.1, rel=0.01)
+    # Zoom should jump to next stop: 150% (1.5)
+    assert widget.zoom_level == pytest.approx(1.5, rel=0.01)
 
 
 def test_zoom_wheel_event_zoom_out(qapp, portrait_image):
-    """Test that mouse wheel scroll down decreases zoom level."""
+    """Test that mouse wheel scroll down decreases zoom level to previous stop."""
     session = Session(directory=portrait_image.parent, images=[portrait_image])
     widget = ImageWidget(portrait_image, session)
 
-    # Initial zoom is 1.0
+    # Initial zoom is 1.0 (100%)
     assert widget.zoom_level == 1.0
 
     # Simulate wheel scroll down (negative delta)
@@ -90,8 +90,8 @@ def test_zoom_wheel_event_zoom_out(qapp, portrait_image):
     event.angleDelta.return_value = Mock(y=Mock(return_value=-120))
     widget.wheelEvent(event)
 
-    # Zoom should decrease by factor of 0.9
-    assert widget.zoom_level == pytest.approx(0.9, rel=0.01)
+    # Zoom should jump to previous stop: 75% (0.75)
+    assert widget.zoom_level == pytest.approx(0.75, rel=0.01)
 
 
 def test_zoom_clamps_at_minimum(qapp, portrait_image):
