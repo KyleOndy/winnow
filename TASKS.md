@@ -24,11 +24,11 @@ Execute `ruff format` and `ruff check`, ensure all tests passing, review code
 for dead code or TODO comments, and verify type hints on all public interfaces.
 Ensures clean, maintainable code.
 
-## Create pytest configuration
+## Review pytest configuration
 
-Configure pytest in pyproject.toml with test discovery patterns, pytest-qt
-plugin settings, and coverage reporting options. Ensures tests run
-consistently.
+Review existing pytest configuration in pyproject.toml. Configuration includes
+test discovery patterns, pytest-qt plugin settings, coverage reporting, and
+markers. Verify all settings are appropriate and add any missing options.
 
 ## Validate MVP success criteria
 

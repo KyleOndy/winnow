@@ -56,7 +56,7 @@ photo aspect ratios (portrait, landscape, square).
 
 ### Test Fixtures
 
-- Existing test fixtures in tests/fixtures/ (found __init__.py)
+- Existing test fixtures in tests/fixtures/ (found **init**.py)
 - Tests use pytest-qt for UI testing (pyproject.toml:66-81)
 - Pattern: create fixtures with different aspect ratios
 
