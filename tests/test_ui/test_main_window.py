@@ -178,7 +178,7 @@ def test_thumbnail_strip_has_control_bar(qapp, tmp_path):
     assert slider.minimum() == 100
     assert slider.maximum() == 400
     assert slider.value() == 150
-    assert not slider.isEnabled()
+    assert slider.isEnabled()  # Slider should be enabled and functional
 
 
 def test_filter_buttons_update_session_state(qapp, tmp_path):

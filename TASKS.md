@@ -1,11 +1,5 @@
 # Tasks
 
-## Implement thumbnail zoom slider
-
-Add functional QSlider to ThumbnailStrip control bar (horizontal, range
-100-400px, default 150px) connected to on_zoom_changed() that updates
-thumbnailer.set_size(value) and triggers regeneration.
-
 ## Implement thumbnail regeneration on zoom
 
 Add regenerate_thumbnail() method that updates ThumbnailWidget label size,

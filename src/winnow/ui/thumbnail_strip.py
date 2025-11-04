@@ -176,8 +176,9 @@ class ThumbnailStrip(QWidget):
         self.thumbnail_widgets: list[ThumbnailWidget] = []
         self.last_clicked_path: Path | None = None
 
-        # Set fixed height as specified in task requirements
-        self.setFixedHeight(220)
+        # Calculate initial height based on thumbnail size
+        # Control bar: 40px + thumbnail size + margins (20px)
+        self._update_strip_height()
 
         # Main vertical layout
         main_layout = QVBoxLayout(self)
@@ -362,14 +363,16 @@ class ThumbnailStrip(QWidget):
         # Stretch to push zoom slider to the right
         control_layout.addStretch()
 
-        # Zoom slider (disabled placeholder - will be functional in future task)
-        zoom_slider = QSlider(Qt.Orientation.Horizontal)
-        zoom_slider.setMinimum(100)
-        zoom_slider.setMaximum(400)
-        zoom_slider.setValue(150)
-        zoom_slider.setFixedWidth(200)
-        zoom_slider.setEnabled(False)
-        control_layout.addWidget(zoom_slider)
+        # Zoom slider - adjusts thumbnail size (100-400px)
+        self.zoom_slider = QSlider(Qt.Orientation.Horizontal)
+        self.zoom_slider.setMinimum(100)
+        self.zoom_slider.setMaximum(400)
+        self.zoom_slider.setValue(150)
+        self.zoom_slider.setFixedWidth(200)
+        # Use sliderReleased to only regenerate when user finishes dragging
+        # (prevents UI freeze from continuous regeneration during drag)
+        self.zoom_slider.sliderReleased.connect(self.on_zoom_changed)
+        control_layout.addWidget(self.zoom_slider)
 
         return control_widget
 
@@ -419,6 +422,17 @@ class ThumbnailStrip(QWidget):
         scroll_area.setWidget(container)
         return scroll_area
 
+    def _update_strip_height(self) -> None:
+        """Update thumbnail strip height based on current thumbnail size.
+
+        Calculates required height as: control bar (40px) + thumbnail size + margins (20px).
+        This allows the strip to dynamically resize when zoom changes.
+        """
+        control_bar_height = 40
+        margins = 20  # 10px top + 10px bottom from container layout
+        total_height = control_bar_height + self.thumbnailer.size + margins
+        self.setFixedHeight(total_height)
+
     def _update_selection_indicator(self) -> None:
         """Update the selection indicator label based on current selection."""
         if len(self.session.selected) == 0:
@@ -461,6 +475,63 @@ class ThumbnailStrip(QWidget):
 
         # Refresh thumbnail display based on new filter state
         self.refresh_thumbnails()
+
+    def on_zoom_changed(self) -> None:
+        """Handle zoom slider changes by regenerating thumbnails at new size.
+
+        Updates thumbnailer size and regenerates all visible thumbnails with
+        updated dimensions. Preserves selection state and filter settings.
+
+        Called when slider is released (not during drag) to prevent UI freeze.
+        """
+        # Show busy cursor during regeneration
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QApplication
+
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+
+        try:
+            # Get new size from slider
+            value = self.zoom_slider.value()
+
+            # Update thumbnailer size
+            self.thumbnailer.set_size(value)
+
+            # Get currently visible images based on filters
+            visible_images = self.session.filtered_images()
+
+            # Clear existing thumbnail widgets from layout
+            while self.container_layout.count():
+                item = self.container_layout.takeAt(0)
+                if item.widget():
+                    item.widget().deleteLater()
+
+            self.thumbnail_widgets.clear()
+
+            # Regenerate thumbnails at new size
+            for image_path in visible_images:
+                # Generate new thumbnail at updated size
+                pixmap = self.thumbnailer.generate(image_path)
+
+                # Update session cache with new size
+                self.session.thumbnails[image_path] = pixmap
+
+                # Create new widget at new size
+                thumbnail_widget = ThumbnailWidget(pixmap, image_path, self.session, self)
+                self.thumbnail_widgets.append(thumbnail_widget)
+                self.container_layout.addWidget(thumbnail_widget)
+
+            # Add stretch
+            self.container_layout.addStretch()
+
+            # Maintain selection indicator
+            self._update_selection_indicator()
+
+            # Update strip height to match new thumbnail size
+            self._update_strip_height()
+        finally:
+            # Restore normal cursor
+            QApplication.restoreOverrideCursor()
 
     def refresh_thumbnail_border(self, path: Path) -> None:
         """Refresh the border appearance for a specific thumbnail.

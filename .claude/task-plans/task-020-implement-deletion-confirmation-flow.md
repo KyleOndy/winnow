@@ -41,7 +41,7 @@ rest).
 - Tests use pytest framework with qtbot and qapp fixtures
 - Tests use tmp_path fixture for creating temporary test directories
 - Tests create actual files with Path.touch()
-- Test naming: test_<functionality>_<specific_case>
+- Test naming: test_functionality_specific_case pattern
 - QMessageBox testing uses qtbot.waitUntil and clickButton()
 
 ## Files to Change
@@ -57,8 +57,10 @@ rest).
 **`src/winnow/ui/main_window.py:11`** - Add QMessageBox import
 
 - Update existing import from PySide6.QtWidgets
-- Change: `from PySide6.QtWidgets import QLabel, QMainWindow, QStatusBar, QVBoxLayout, QWidget`
-- To: `from PySide6.QtWidgets import QLabel, QMainWindow, QMessageBox, QStatusBar, QVBoxLayout, QWidget`
+- Change: `from PySide6.QtWidgets import QLabel, QMainWindow,
+  QStatusBar, QVBoxLayout, QWidget`
+- To: `from PySide6.QtWidgets import QLabel, QMainWindow,
+  QMessageBox, QStatusBar, QVBoxLayout, QWidget`
 
 **`src/winnow/ui/main_window.py:277-289`** - Replace closeEvent() stub
 
@@ -112,7 +114,9 @@ Key decisions:
 In `src/winnow/ui/main_window.py` line 11, add QMessageBox to imports:
 
 ```python
-from PySide6.QtWidgets import QLabel, QMainWindow, QMessageBox, QStatusBar, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QLabel, QMainWindow, QMessageBox, QStatusBar, QVBoxLayout, QWidget
+)
 ```
 
 ### Step 3: Implement closeEvent() logic
@@ -137,10 +141,12 @@ def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         reply = QMessageBox.question(
             self,
             "Confirm Deletion",
-            f"Delete {delete_count} marked file{'s' if delete_count != 1 else ''}? "
-            "This cannot be undone.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No  # Default to No for safety
+            f"Delete {delete_count} marked "
+            f"file{'s' if delete_count != 1 else ''}? "
+            "Cannot be undone.",
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
         )
 
         if reply == QMessageBox.StandardButton.Yes:
@@ -275,7 +281,7 @@ python -m winnow tests/fixtures/test_images/
 
 ## Questions for User
 
-None - ready to implement. The task description is clear and all requirements are well-defined.
+None - ready to implement. Task requirements are clear.
 
 ---
 
