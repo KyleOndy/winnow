@@ -1,11 +1,5 @@
 # Tasks
 
-## Verify visual polish
-
-Check color scheme consistency (status colors, selection highlights), spacing
-and margins, window sizing on different resolutions, and layout with different
-photo aspect ratios (portrait, landscape, square).
-
 ## Validate performance targets
 
 Measure and verify: initial load time < 500ms, selection change < 100ms,

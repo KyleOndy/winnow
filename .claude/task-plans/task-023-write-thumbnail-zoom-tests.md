@@ -13,13 +13,16 @@ Phase 7 completion.
 ## Research Findings
 
 ### Existing Implementation
+
 - Thumbnail zoom functionality is **already fully implemented** in `ThumbnailStrip.on_zoom_changed()` (thumbnail_strip.py:493-568)
 - Zoom slider range: 100-400px (thumbnail_strip.py:382-384)
 - Optimized regeneration: updates widgets in-place when possible (thumbnail_strip.py:524-534)
 - Falls back to widget recreation only when filter state changes (thumbnail_strip.py:536-559)
 
 ### Existing Tests Coverage
+
 **Comprehensive tests already exist** in `test_thumbnail_strip.py`:
+
 - ✅ `test_zoom_slider_exists_and_enabled` - Slider presence and configuration
 - ✅ `test_zoom_slider_updates_thumbnailer_size` - Size updates
 - ✅ `test_zoom_slider_regenerates_thumbnails` - Regeneration happens
@@ -32,9 +35,11 @@ Phase 7 completion.
 - ✅ `test_zoom_with_multiple_selection` - Multi-selection preservation
 
 ### What's Missing
+
 **Only one test is missing**: Performance test for 200 thumbnails regenerating under 1 second
 
 ### Test Infrastructure
+
 - pytest configured with markers in `pyproject.toml:76-79`:
   - `@pytest.mark.slow` for performance tests
   - `@pytest.mark.integration` for integration tests
@@ -48,6 +53,7 @@ Phase 7 completion.
 ## Files to Change
 
 ### Modify
+
 - `tests/test_ui/test_thumbnail_strip.py` - Add performance test at end of file (after line 282)
 
 ## Implementation Approach
@@ -57,6 +63,7 @@ Phase 7 completion.
    - Already has all other needed imports (pytest, Session, Thumbnailer, ThumbnailStrip)
 
 2. **Create performance test function**
+
    ```python
    @pytest.mark.slow
    def test_zoom_performance_200_thumbnails(qapp, tmp_path, portrait_image, landscape_image, square_image):
@@ -73,12 +80,14 @@ Phase 7 completion.
    - Create Thumbnailer at 150px initial size
    - Create ThumbnailStrip (triggers initial thumbnail generation - not timed)
    - **Measure zoom operation**:
+
      ```python
      start = time.perf_counter()
      strip.zoom_slider.setValue(300)
      strip.zoom_slider.sliderReleased.emit()
      elapsed = time.perf_counter() - start
      ```
+
    - Assert: `assert elapsed < 1.0` (improved from 2s target)
    - Add assertion that all 200 thumbnails were regenerated
 
@@ -90,10 +99,13 @@ Phase 7 completion.
 ## Testing Strategy
 
 ### Automated Tests
+
 **New test**:
+
 - `test_zoom_performance_200_thumbnails` - Validates 1s target for 200 thumbnails
 
 **Existing tests** (already comprehensive):
+
 - Slider changing thumbnail size ✓
 - Aspect ratio maintenance at different sizes ✓
 - Edge cases at min (100px) and max (400px) values ✓
@@ -101,9 +113,11 @@ Phase 7 completion.
 - Filter state preservation ✓
 
 ### Manual Verification
+
 Not needed - functionality already implemented and tested. This only adds performance validation.
 
 ### Validation Commands
+
 ```bash
 # Run just the new performance test
 pytest tests/test_ui/test_thumbnail_strip.py::test_zoom_performance_200_thumbnails -v
@@ -121,6 +135,7 @@ pytest tests/test_ui/test_thumbnail_strip.py -v
 ## Dependencies
 
 **Uses:**
+
 - `Session` - Session management (winnow.core.session)
 - `Thumbnailer` - Thumbnail generation (winnow.core.thumbnailer)
 - `ThumbnailStrip` - Thumbnail strip widget (winnow.ui.thumbnail_strip)
@@ -128,26 +143,31 @@ pytest tests/test_ui/test_thumbnail_strip.py -v
 - Python stdlib: `time.perf_counter()`, `shutil.copy()`
 
 **Affects:**
+
 - None - this is a new test validating existing functionality
 
 ## Risks and Unknowns
 
 **Performance Variability:**
+
 - Test designed for modern hardware (optimization target: 1s)
 - May need adjustment for slower systems or CI environments
 - Consider using `@pytest.mark.slow` to allow skipping in fast test runs
 
 **Image Generation Overhead:**
+
 - Creating 200 test images adds setup time (~500ms)
 - This is NOT included in the measured time (only zoom operation is timed)
 - May slow down test suite when run frequently
 
 **Target Changed:**
+
 - Task mentions "improved from 2s target" to 1s
 - This test validates the improved 1s performance goal
 - If optimizations regress, test will fail and catch the regression
 
 **CI Environment:**
+
 - May need to skip on slower CI runners: `@pytest.mark.skipif(...)`
 - Or increase tolerance: `assert elapsed < 2.0` for CI
 

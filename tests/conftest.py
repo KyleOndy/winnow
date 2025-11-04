@@ -5,6 +5,11 @@ from pathlib import Path
 import pytest
 from PySide6.QtWidgets import QApplication
 
+from winnow.core.scanner import scan_directory
+from winnow.core.session import Session
+from winnow.core.thumbnailer import Thumbnailer
+from winnow.ui.main_window import MainWindow
+
 
 @pytest.fixture(scope="session")
 def qapp():
@@ -59,3 +64,38 @@ def square_image(fixture_dir):
         Path to square.jpg (100x100px, 1:1 aspect ratio).
     """
     return fixture_dir / "square.jpg"
+
+
+@pytest.fixture
+def session(fixture_dir):
+    """Create a Session with test images.
+
+    Returns:
+        Session object with portrait, landscape, and square test images.
+    """
+    images = scan_directory(fixture_dir)
+    return Session(directory=fixture_dir, images=images)
+
+
+@pytest.fixture
+def thumbnailer():
+    """Create a Thumbnailer instance.
+
+    Returns:
+        Thumbnailer with default settings.
+    """
+    return Thumbnailer()
+
+
+@pytest.fixture
+def main_window(fixture_dir, qapp):
+    """Create a MainWindow instance with test images.
+
+    Args:
+        fixture_dir: Path to test fixtures directory.
+        qapp: QApplication instance.
+
+    Returns:
+        MainWindow initialized with test images.
+    """
+    return MainWindow(fixture_dir)
