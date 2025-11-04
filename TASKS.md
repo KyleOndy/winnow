@@ -7,12 +7,16 @@ ImageWidgets should inherit current zoom_level and pan_offset from existing
 widgets. Check ViewingArea.set_images() and ensure new widgets sync to current
 state before display.
 
-## Implement per-image pan offsets in comparison mode
+## [COMPLETED] Implement per-image pan offsets in comparison mode
 
 Add "offset mode" toggled by modifier key (Alt or Cmd). When enabled, panning
 affects only the focused image and stores an offset relative to synchronized
 position. When disabled, all images pan together but respect their individual
 offsets. Enables alignment of differently-framed photos for comparison.
+
+Already implemented: Shift+drag enables individual panning mode, storing offsets
+in individual_pan_offset relative to synchronized pan_offset. Both offsets are
+preserved when comparison set changes (commit 1377b34).
 
 ## Implement deletion confirmation flow
 
