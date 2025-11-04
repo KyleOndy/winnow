@@ -42,12 +42,21 @@ class ImageLoadTask(QRunnable):
                 pyramid = self._generate_zoom_pyramid(pixmap, use_smooth=False)
                 quality = "fast"
 
-            self.cache._on_image_loaded(self.path, pixmap, pyramid, quality, success=True, pyramid_requested=pyramid_requested)
+            self.cache._on_image_loaded(
+                self.path,
+                pixmap,
+                pyramid,
+                quality,
+                success=True,
+                pyramid_requested=pyramid_requested,
+            )
         except Exception as e:
             print(f"Failed to load {self.path}: {e}")
             # If pyramid was requested, we need to decrement counter even on failure
             pyramid_requested = False  # We didn't increment counter if exception occurred before _should_generate_pyramid()
-            self.cache._on_image_loaded(self.path, None, None, None, success=False, pyramid_requested=pyramid_requested)
+            self.cache._on_image_loaded(
+                self.path, None, None, None, success=False, pyramid_requested=pyramid_requested
+            )
 
     def _load_image(self) -> QPixmap:
         """Load full-resolution image with EXIF orientation applied.
@@ -342,13 +351,11 @@ class ImageCache(QObject):
         if self._is_cancelled:
             return
 
-        pyramid_generated = False
         if success and pixmap is not None:
             self._cache[path] = pixmap
             if pyramid is not None:
                 self._pyramid_cache[path] = pyramid
                 self._pyramid_quality[path] = quality or "fast"
-                pyramid_generated = True
 
         # Decrement in-flight counter if a pyramid was requested (counter was incremented)
         # This fixes the counter leak bug where failed pyramid generation wouldn't decrement
@@ -434,7 +441,9 @@ class ImageCache(QObject):
         with self._memory_lock:
             current_usage = self.get_memory_usage_mb()
             # Add estimated memory for in-flight pyramids
-            estimated_usage = current_usage + (self._inflight_pyramid_count * self._avg_pyramid_size_mb)
+            estimated_usage = current_usage + (
+                self._inflight_pyramid_count * self._avg_pyramid_size_mb
+            )
 
             if estimated_usage < self.max_memory_mb:
                 # Reserve space for this pyramid

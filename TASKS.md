@@ -1,12 +1,5 @@
 # Tasks
 
-## Fix zoom/pan performance issues
-
-Profile and optimize zoom/pan operations. Current issue: rescaling full-res
-images on every mouse move. Solution: Cache scaled pixmaps at current zoom level
-and only regenerate on zoom change, not on pan. Target: 60fps pan performance
-even with large images. Consider using QPixmapCache or similar.
-
 ## Support synced zoom/pan when adding photos to comparison
 
 When selection changes during comparison mode (e.g., 4 photos → 5 photos), new
