@@ -1,6 +1,6 @@
 # Tasks
 
-## Support synced zoom/pan when adding photos to comparison
+## [COMPLETED] Support synced zoom/pan when adding photos to comparison
 
 When selection changes during comparison mode (e.g., 4 photos → 5 photos), new
 ImageWidgets should inherit current zoom_level and pan_offset from existing

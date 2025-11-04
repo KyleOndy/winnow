@@ -372,3 +372,217 @@ def test_switching_between_different_comparison_counts(qapp, tmp_path):
     viewing_area.set_images(images[:3])
     assert len(viewing_area.image_widgets) == 3
     assert len(viewing_area.sync_controller.widgets) == 3
+
+
+# Zoom/Pan State Preservation Tests
+
+
+def test_zoom_pan_preserved_4_to_5_photos(qapp, tmp_path):
+    """Test zoom/pan state preserved when adding 5th photo to 4-photo comparison.
+
+    This is the exact scenario mentioned in the task: when selection changes
+    during comparison mode (e.g., 4 photos → 5 photos), new ImageWidgets should
+    inherit current zoom_level and pan_offset from existing widgets.
+
+    When the grid layout changes (4 images = 2x2, 5 images = 2x3), the
+    cell size changes, so pan offset is scaled proportionally to maintain the
+    same visual content in view.
+    """
+    from PIL import Image
+
+    # Create 5 test images
+    images = []
+    for i in range(5):
+        path = tmp_path / f"img{i}.jpg"
+        img = Image.new("RGB", (800, 600), color="blue")
+        img.save(path)
+        images.append(path)
+
+    session = Session(directory=tmp_path, images=images)
+    viewing_area = ViewingArea(session)
+    viewing_area.resize(1200, 800)  # Set known size for predictable cell sizes
+
+    # Start with 4 images in 2x2 grid
+    viewing_area.set_images(images[:4])
+    assert len(viewing_area.image_widgets) == 4
+
+    # Get cell size for 4 images
+    cell_size_4 = viewing_area.calculate_uniform_cell_size(4)
+
+    # Set custom zoom and pan on all widgets
+    custom_zoom = 2.5
+    custom_pan_x = 150
+    custom_pan_y = 100
+
+    for widget in viewing_area.image_widgets:
+        widget.set_zoom(custom_zoom, emit_signal=False)
+        widget.set_pan(custom_pan_x, custom_pan_y, emit_signal=False)
+
+    # Add 5th image - cell size will change from 600x400 to 400x400
+    viewing_area.set_images(images)
+    assert len(viewing_area.image_widgets) == 5
+
+    # Pan offset should remain unchanged (original-image coordinates)
+    # All 5 widgets should have preserved zoom and pan
+    for widget in viewing_area.image_widgets:
+        assert widget.zoom_level == custom_zoom
+        assert widget.pan_offset.x() == custom_pan_x
+        assert widget.pan_offset.y() == custom_pan_y
+
+
+def test_zoom_pan_preserved_2_to_3_photos(qapp, portrait_image, landscape_image, square_image):
+    """Test zoom/pan state preserved when transitioning 2→3 photos.
+
+    Pan offset is in original-image coordinates, so it remains constant.
+    """
+    session = Session(
+        directory=portrait_image.parent, images=[portrait_image, landscape_image, square_image]
+    )
+    viewing_area = ViewingArea(session)
+    viewing_area.resize(1200, 800)
+
+    # Start with 2 images (1x2 layout)
+    viewing_area.set_images([portrait_image, landscape_image])
+    assert len(viewing_area.image_widgets) == 2
+
+    # Set custom zoom and pan
+    custom_zoom = 1.5
+    custom_pan_x = 75
+    custom_pan_y = 125
+
+    for widget in viewing_area.image_widgets:
+        widget.set_zoom(custom_zoom, emit_signal=False)
+        widget.set_pan(custom_pan_x, custom_pan_y, emit_signal=False)
+
+    # Add 3rd image (1x3 layout)
+    viewing_area.set_images([portrait_image, landscape_image, square_image])
+    assert len(viewing_area.image_widgets) == 3
+
+    # Pan offset should remain unchanged (original-image coordinates)
+    # All 3 widgets should preserve zoom and pan
+    for widget in viewing_area.image_widgets:
+        assert widget.zoom_level == custom_zoom
+        assert widget.pan_offset.x() == custom_pan_x
+        assert widget.pan_offset.y() == custom_pan_y
+
+
+def test_zoom_pan_preserved_3_to_2_photos(qapp, portrait_image, landscape_image, square_image):
+    """Test zoom/pan state preserved when removing photo from comparison.
+
+    Pan offset is in original-image coordinates, so it remains constant.
+    """
+    session = Session(
+        directory=portrait_image.parent, images=[portrait_image, landscape_image, square_image]
+    )
+    viewing_area = ViewingArea(session)
+    viewing_area.resize(1200, 800)
+
+    # Start with 3 images (1x3 layout)
+    viewing_area.set_images([portrait_image, landscape_image, square_image])
+    assert len(viewing_area.image_widgets) == 3
+    cell_size_3 = viewing_area.calculate_uniform_cell_size(3)
+
+    # Set custom zoom and pan
+    custom_zoom = 3.0
+    custom_pan_x = 200
+    custom_pan_y = 150
+
+    for widget in viewing_area.image_widgets:
+        widget.set_zoom(custom_zoom, emit_signal=False)
+        widget.set_pan(custom_pan_x, custom_pan_y, emit_signal=False)
+
+    # Remove one image (back to 1x2 layout)
+    viewing_area.set_images([portrait_image, landscape_image])
+    assert len(viewing_area.image_widgets) == 2
+
+    # Pan offset should remain unchanged (original-image coordinates)
+    # Both remaining widgets should preserve zoom and pan
+    for widget in viewing_area.image_widgets:
+        assert widget.zoom_level == custom_zoom
+        assert widget.pan_offset.x() == custom_pan_x
+        assert widget.pan_offset.y() == custom_pan_y
+
+
+def test_zoom_pan_preserved_single_to_comparison(qapp, portrait_image, landscape_image):
+    """Test zoom/pan state preserved when adding second image.
+
+    Pan offset is in original-image coordinates, so it remains constant.
+    """
+    session = Session(directory=portrait_image.parent, images=[portrait_image, landscape_image])
+    viewing_area = ViewingArea(session)
+    viewing_area.resize(1200, 800)
+
+    # Start with single image (uses full viewport)
+    viewing_area.set_images([portrait_image])
+    assert len(viewing_area.image_widgets) == 1
+    widget = viewing_area.image_widgets[0]
+
+    # Set custom zoom and pan on single image
+    custom_zoom = 2.0
+    custom_pan_x = 50
+    custom_pan_y = 75
+
+    widget.set_zoom(custom_zoom, emit_signal=False)
+    widget.set_pan(custom_pan_x, custom_pan_y, emit_signal=False)
+
+    # Add second image for comparison (1x2 layout)
+    viewing_area.set_images([portrait_image, landscape_image])
+    assert len(viewing_area.image_widgets) == 2
+
+    # Pan offset should remain unchanged (original-image coordinates)
+    # Both widgets should have preserved zoom and pan
+    for widget in viewing_area.image_widgets:
+        assert widget.zoom_level == custom_zoom
+        assert widget.pan_offset.x() == custom_pan_x
+        assert widget.pan_offset.y() == custom_pan_y
+
+
+def test_zoom_pan_preserved_comparison_to_single(qapp, portrait_image, landscape_image):
+    """Test zoom/pan state preserved when switching from comparison to single.
+
+    Pan offset is in original-image coordinates, so it remains constant.
+    """
+    session = Session(directory=portrait_image.parent, images=[portrait_image, landscape_image])
+    viewing_area = ViewingArea(session)
+    viewing_area.resize(1200, 800)
+
+    # Start with comparison mode (1x2 layout)
+    viewing_area.set_images([portrait_image, landscape_image])
+    assert len(viewing_area.image_widgets) == 2
+
+    # Set custom zoom and pan
+    custom_zoom = 1.75
+    custom_pan_x = 125
+    custom_pan_y = 100
+
+    for widget in viewing_area.image_widgets:
+        widget.set_zoom(custom_zoom, emit_signal=False)
+        widget.set_pan(custom_pan_x, custom_pan_y, emit_signal=False)
+
+    # Switch to single image (full viewport)
+    viewing_area.set_images([landscape_image])
+    assert len(viewing_area.image_widgets) == 1
+
+    # Pan offset should remain unchanged (original-image coordinates)
+    # Single widget should preserve zoom and pan
+    widget = viewing_area.image_widgets[0]
+    assert widget.zoom_level == custom_zoom
+    assert widget.pan_offset.x() == custom_pan_x
+    assert widget.pan_offset.y() == custom_pan_y
+
+
+def test_default_zoom_pan_when_no_previous_state(qapp, portrait_image):
+    """Test that default zoom/pan used when no previous state exists."""
+    session = Session(directory=portrait_image.parent, images=[portrait_image])
+    viewing_area = ViewingArea(session)
+
+    # Set images for first time (no previous state)
+    viewing_area.set_images([portrait_image])
+    assert len(viewing_area.image_widgets) == 1
+
+    widget = viewing_area.image_widgets[0]
+
+    # Should have default zoom (1.0) and default pan (0, 0)
+    assert widget.zoom_level == 1.0
+    assert widget.pan_offset.x() == 0
+    assert widget.pan_offset.y() == 0

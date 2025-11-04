@@ -14,18 +14,21 @@ even with large images. Consider using QPixmapCache or similar.
 ## Research Findings
 
 **Current implementation (image_widget.py):**
+
 - ✅ **Scaling cache EXISTS** (lines 74-76, 194-206): `scaled_pixmap_cache` prevents re-scaling on pan
 - ✅ **Zoom pyramid cache** (lines 83, 196-197): Pre-scaled images at standard zoom levels from image_cache
 - ❌ **Bottleneck identified** (line 229): `scaled.copy(QRect(...))` copies viewport pixels on EVERY mouse move
 - ❌ **No frame rate throttling**: mouseMoveEvent triggers full update unconditionally
 
 **Performance analysis:**
+
 - At 1.0x zoom (fit-to-widget): Fast, no crop needed
 - At 4.0x zoom on 50MP image: scaled pixmap is 29440×27600 = 812 megapixels
 - Cropping operation allocates new QPixmap and copies pixels every time pan_offset changes
 - Target: 60fps = 16.67ms per frame, but crop+copy can take 50-100ms for large scaled pixmaps
 
 **Existing patterns:**
+
 - `QPixmap.scaled()` uses FastTransformation for speed (line 204)
 - Pyramid uses SmoothTransformation for quality when available (line 196)
 - Cache invalidation only on zoom change (line 194)
@@ -39,10 +42,12 @@ The scaling cache is already implemented correctly! The problem is the viewport 
 ## Files to Change
 
 ### Modify
+
 - `src/winnow/ui/image_widget.py:166-234` - Replace crop-based update_display() with paint-based rendering
 - `src/winnow/ui/image_widget.py:399-421` - Add frame rate throttling to mouseMoveEvent
 
 ### Create
+
 - `tests/test_ui/test_image_widget_performance.py` - Performance benchmarks and profiling tests
 
 ## Implementation Approach
@@ -50,6 +55,7 @@ The scaling cache is already implemented correctly! The problem is the viewport 
 ### 1. Add profiling instrumentation (optional but recommended)
 
 Add simple timing measurements to understand actual bottlenecks:
+
 - Import `time.time()` for measurements
 - Add optional debug flag to print frame times
 - This confirms the hypothesis before optimizing
@@ -57,18 +63,21 @@ Add simple timing measurements to understand actual bottlenecks:
 ### 2. Replace viewport cropping with paint-based rendering
 
 **Current approach (slow):**
+
 ```python
 displayed = scaled.copy(QRect(...))  # Copies pixels on line 229
 self.image_label.setPixmap(displayed)
 ```
 
 **New approach (fast):**
+
 - Override `paintEvent()` in ImageWidget
 - Use `QPainter` to draw `scaled_pixmap_cache` at calculated offset
 - No pixel copying - just draw what's visible
 - QPainter.drawPixmap() with source rect only renders visible portion
 
 **Implementation:**
+
 1. Remove QLabel approach - ImageWidget will paint directly
 2. Remove cropping logic from update_display() (lines 213-230)
 3. Add paintEvent() override that:
@@ -84,6 +93,7 @@ self.image_label.setPixmap(displayed)
 **Optimized:** Throttle to 16.67ms (60fps) using QTimer
 
 **Implementation:**
+
 1. Add `QTimer` instance: `self.pan_update_timer`
 2. Configure as single-shot timer
 3. In mouseMoveEvent:
@@ -96,12 +106,14 @@ self.image_label.setPixmap(displayed)
 
 At 1.0x, image fits widget - no cropping needed currently.
 Ensure paintEvent handles this case efficiently:
+
 - If scaled pixmap fits viewport, center it
 - No clipping calculations needed
 
 ### 5. Update tests
 
 Add performance tests in `tests/test_ui/test_image_widget_performance.py`:
+
 - Test pan update time < 16ms (60fps target)
 - Test with large images (4000×3000 pixels)
 - Test at various zoom levels (1.0x, 2.0x, 4.0x)
@@ -115,12 +127,14 @@ Existing tests in test_image_widget.py should pass unchanged (API compatibility)
 ### Automated Tests
 
 **New performance test file (`test_image_widget_performance.py`):**
+
 - `test_pan_performance_at_high_zoom()` - Verify < 16ms update time at 4.0x zoom
 - `test_cache_reuse_during_pan()` - Confirm scaled_pixmap_cache not regenerated
 - `test_paint_event_renders_correctly()` - Visual correctness check
 - `test_throttling_limits_update_rate()` - Verify 60fps max rate
 
 **Existing tests (should all pass):**
+
 - All tests in test_image_widget.py remain valid
 - Zoom/pan functionality unchanged, only rendering optimized
 - May need minor updates if QLabel is removed (check image_label references)
@@ -152,6 +166,7 @@ python -m winnow /path/to/large/images
 ## Dependencies
 
 **Uses:**
+
 - Existing `scaled_pixmap_cache` (line 75)
 - Existing `zoom_pyramid` from ImageCache (line 83)
 - Qt classes: QPainter, QPaintEvent, QTimer, QRect
@@ -159,6 +174,7 @@ python -m winnow /path/to/large/images
 - Session object for cache access
 
 **Affects:**
+
 - ImageWidget rendering behavior (internal only)
 - Frame rate during pan operations (user-visible improvement)
 - No API changes - all existing signals and methods unchanged
@@ -167,6 +183,7 @@ python -m winnow /path/to/large/images
 ## Risks and Considerations
 
 **Technical Risks:**
+
 - **Paint-based rendering complexity**: More complex than setPixmap, but standard Qt pattern
 - **Coordinate calculations**: Must correctly map pan_offset to source/target rects
   - Mitigation: Add unit tests for edge cases, reference Qt documentation
@@ -176,6 +193,7 @@ python -m winnow /path/to/large/images
   - Mitigation: Keep as child widget with raise_(), Qt handles z-order
 
 **Performance Notes:**
+
 - paintEvent() is called by Qt's event loop - must be fast
 - QPainter.drawPixmap() is hardware-accelerated on most platforms
 - Source rect drawing avoids pixel copying (zero-copy rendering)
@@ -183,6 +201,7 @@ python -m winnow /path/to/large/images
 - Existing zoom pyramid from ImageCache provides instant quality at standard zoom levels
 
 **Compatibility:**
+
 - All existing tests should pass (no API changes)
 - Synchronized zoom/pan signals unchanged
 - StatusOverlay interaction unchanged
@@ -201,6 +220,7 @@ After careful analysis and user verification:
 **Finding:** The zoom pyramid cache (implemented in ImageCache) and the scaling cache (lines 194-206 in ImageWidget) already provide "good enough" performance. User confirmed that panning at 100% zoom is fine with the pyramid, which meets the actual requirement.
 
 **Key insights:**
+
 1. Scaling cache prevents re-scaling on every pan (only scales when zoom changes)
 2. Zoom pyramid provides pre-cached scaled images at standard zoom levels
 3. Task description mentioned "rescaling on every mouse move" but this was already fixed

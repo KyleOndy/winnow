@@ -29,6 +29,12 @@ class ImageWidget(QWidget):
     and click-and-drag pan functionality. At 1.0x zoom, the image fits the widget
     while maintaining aspect ratio.
 
+    Coordinate System:
+        - zoom_level: Multiplier of original image size (e.g., 2.0 = 200% of original)
+        - pan_offset: Position in ORIGINAL image pixels (not scaled)
+        - During rendering, pan_offset is multiplied by zoom_level to get scaled position
+        - This makes pan_offset independent of viewport size changes
+
     When synchronized=True, emits zoom_changed and pan_changed signals for
     coordinating multiple viewers in comparison mode.
 
@@ -213,11 +219,14 @@ class ImageWidget(QWidget):
             if scaled.width() > target_size.width() or scaled.height() > target_size.height():
                 from PySide6.QtCore import QRect
 
-                # Center point (accounting for both synchronized and individual pan offsets)
-                total_pan_x = self.pan_offset.x() + self.individual_pan_offset.x()
-                total_pan_y = self.pan_offset.y() + self.individual_pan_offset.y()
-                center_x = scaled.width() // 2 - total_pan_x
-                center_y = scaled.height() // 2 - total_pan_y
+                # Convert pan offset from original-image space to scaled-image space
+                # pan_offset is in original image pixels, multiply by zoom to get scaled pixels
+                total_pan_x_original = self.pan_offset.x() + self.individual_pan_offset.x()
+                total_pan_y_original = self.pan_offset.y() + self.individual_pan_offset.y()
+                total_pan_x_scaled = total_pan_x_original * self.zoom_level
+                total_pan_y_scaled = total_pan_y_original * self.zoom_level
+                center_x = scaled.width() // 2 - total_pan_x_scaled
+                center_y = scaled.height() // 2 - total_pan_y_scaled
 
                 # Crop rectangle
                 crop_x = max(0, center_x - target_size.width() // 2)
@@ -270,25 +279,31 @@ class ImageWidget(QWidget):
                     new_zoom = stop / 100.0
                     break
 
-        # Adjust pan offset to zoom centered on mouse cursor
+        # Adjust pan offset to keep point under mouse cursor fixed during zoom
+        # With original-image coordinates, we convert mouse position to original coords
         old_zoom = self.zoom_level
         if old_zoom != new_zoom and old_zoom > 0:
-            zoom_ratio = new_zoom / old_zoom
-
             # Get mouse position relative to widget center
             target_size = self.fixed_size if self.fixed_size is not None else self.size()
             mouse_pos = event.position()  # Mouse position in widget coordinates
             mouse_offset_x = mouse_pos.x() - (target_size.width() / 2)
             mouse_offset_y = mouse_pos.y() - (target_size.height() / 2)
 
-            # Calculate new pan offset to keep point under mouse fixed
-            # Formula: new_pan = old_pan * zoom_ratio + mouse_offset * (1 - zoom_ratio)
-            new_pan_x = self.pan_offset.x() * zoom_ratio + mouse_offset_x * (1 - zoom_ratio)
-            new_pan_y = self.pan_offset.y() * zoom_ratio + mouse_offset_y * (1 - zoom_ratio)
+            # Convert mouse viewport offset to original-image offset at old zoom
+            mouse_in_original_x = mouse_offset_x / old_zoom
+            mouse_in_original_y = mouse_offset_y / old_zoom
+
+            # Adjust pan to keep the same point under the mouse
+            # The point under mouse = pan_offset + mouse_in_original
+            # This should remain constant, so we adjust pan by the change in mouse position
+            delta_x = mouse_in_original_x - (mouse_offset_x / new_zoom)
+            delta_y = mouse_in_original_y - (mouse_offset_y / new_zoom)
 
             from PySide6.QtCore import QPoint
 
-            self.pan_offset = QPoint(int(new_pan_x), int(new_pan_y))
+            self.pan_offset = QPoint(
+                int(self.pan_offset.x() + delta_x), int(self.pan_offset.y() + delta_y)
+            )
 
             # Emit pan change signal if synchronized
             if self.synchronized:
@@ -348,22 +363,27 @@ class ImageWidget(QWidget):
             # Clamp to valid range
             new_zoom = max(0.10, min(4.0, new_zoom))
 
-            # Adjust pan offset to zoom centered on pinch center
+            # Adjust pan offset to keep pinch center fixed during zoom
+            # With original-image coordinates, we convert pinch center to original coords
             old_zoom = self.zoom_level
             if old_zoom != new_zoom and old_zoom > 0:
-                zoom_ratio = new_zoom / old_zoom
-
                 # Get pinch center position relative to widget center
                 target_size = self.fixed_size if self.fixed_size is not None else self.size()
                 center_point = gesture.centerPoint()
                 center_offset_x = center_point.x() - (target_size.width() / 2)
                 center_offset_y = center_point.y() - (target_size.height() / 2)
 
-                # Calculate new pan offset to keep pinch center fixed
-                new_pan_x = self.pan_offset.x() * zoom_ratio + center_offset_x * (1 - zoom_ratio)
-                new_pan_y = self.pan_offset.y() * zoom_ratio + center_offset_y * (1 - zoom_ratio)
+                # Convert pinch center viewport offset to original-image offset at old zoom
+                center_in_original_x = center_offset_x / old_zoom
+                center_in_original_y = center_offset_y / old_zoom
 
-                self.pan_offset = QPoint(int(new_pan_x), int(new_pan_y))
+                # Adjust pan to keep the same point under the pinch center
+                delta_x = center_in_original_x - (center_offset_x / new_zoom)
+                delta_y = center_in_original_y - (center_offset_y / new_zoom)
+
+                self.pan_offset = QPoint(
+                    int(self.pan_offset.x() + delta_x), int(self.pan_offset.y() + delta_y)
+                )
 
                 # Emit pan change signal if synchronized
                 if self.synchronized:
@@ -409,12 +429,19 @@ class ImageWidget(QWidget):
             delta = event.pos() - self.last_mouse_pos
             self.last_mouse_pos = event.pos()
 
+            # Convert viewport delta to original-image delta
+            # pan_offset is in original image pixels, so divide by zoom
+            delta_in_original_x = delta.x() / self.zoom_level
+            delta_in_original_y = delta.y() / self.zoom_level
+
             if self.is_shift_panning:
                 # Shift panning: update individual offset only (no sync signal)
-                self.individual_pan_offset += delta
+                self.individual_pan_offset += QPoint(
+                    int(delta_in_original_x), int(delta_in_original_y)
+                )
             else:
                 # Normal panning: update synchronized offset
-                self.pan_offset += delta
+                self.pan_offset += QPoint(int(delta_in_original_x), int(delta_in_original_y))
                 if self.synchronized:
                     self.pan_changed.emit(self.pan_offset.x(), self.pan_offset.y())
 

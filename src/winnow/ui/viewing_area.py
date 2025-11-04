@@ -510,6 +510,7 @@ class ViewingArea(QWidget):
                    Empty list shows the empty state message.
         """
         # Save current zoom/pan state before clearing widgets
+        # Pan offset is in original-image coordinates, so no cell size tracking needed
         saved_zoom_level = None
         saved_pan_offset = None
         if self.image_widgets:
@@ -552,6 +553,7 @@ class ViewingArea(QWidget):
             self.image_widgets.append(widget)
 
             # Apply saved zoom/pan state if available
+            # Pan offset is in original-image coordinates - no scaling needed!
             if saved_zoom_level is not None and saved_pan_offset is not None:
                 widget.set_zoom(saved_zoom_level, emit_signal=False)
                 widget.set_pan(saved_pan_offset.x(), saved_pan_offset.y(), emit_signal=False)
@@ -600,6 +602,7 @@ class ViewingArea(QWidget):
                 self.sync_controller.add_widget(widget)
 
                 # Apply saved zoom/pan state if available
+                # Pan offset is in original-image coordinates - no scaling needed!
                 if saved_zoom_level is not None and saved_pan_offset is not None:
                     widget.set_zoom(saved_zoom_level, emit_signal=False)
                     widget.set_pan(saved_pan_offset.x(), saved_pan_offset.y(), emit_signal=False)
