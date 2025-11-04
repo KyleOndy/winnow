@@ -146,6 +146,20 @@ class ThumbnailWidget(QLabel):
         else:
             self.setGraphicsEffect(None)
 
+    def regenerate_thumbnail(self, pixmap: QPixmap) -> None:
+        """Update the thumbnail with a new pixmap at a different size.
+
+        This method is used when the zoom level changes to update the thumbnail
+        in-place without destroying and recreating the widget.
+
+        Args:
+            pixmap: New QPixmap at updated size.
+        """
+        self.setPixmap(pixmap)
+        self.setFixedSize(pixmap.size())
+        # Reapply appearance to preserve border styling after size change
+        self.update_appearance()
+
 
 class ThumbnailStrip(QWidget):
     """Thumbnail strip widget for displaying photo thumbnails.
@@ -482,6 +496,9 @@ class ThumbnailStrip(QWidget):
         Updates thumbnailer size and regenerates all visible thumbnails with
         updated dimensions. Preserves selection state and filter settings.
 
+        Uses in-place widget updates when possible for better performance,
+        falling back to widget recreation only when filter state has changed.
+
         Called when slider is released (not during drag) to prevent UI freeze.
         """
         # Show busy cursor during regeneration
@@ -500,29 +517,46 @@ class ThumbnailStrip(QWidget):
             # Get currently visible images based on filters
             visible_images = self.session.filtered_images()
 
-            # Clear existing thumbnail widgets from layout
-            while self.container_layout.count():
-                item = self.container_layout.takeAt(0)
-                if item.widget():
-                    item.widget().deleteLater()
+            # Check if visible images match current widgets
+            current_paths = [w.path for w in self.thumbnail_widgets]
 
-            self.thumbnail_widgets.clear()
+            if current_paths == visible_images:
+                # Optimized path: update widgets in place
+                # This is much faster than destroying and recreating all widgets
+                for widget in self.thumbnail_widgets:
+                    # Generate new thumbnail at updated size
+                    pixmap = self.thumbnailer.generate(widget.path)
 
-            # Regenerate thumbnails at new size
-            for image_path in visible_images:
-                # Generate new thumbnail at updated size
-                pixmap = self.thumbnailer.generate(image_path)
+                    # Update session cache with new size
+                    self.session.thumbnails[widget.path] = pixmap
 
-                # Update session cache with new size
-                self.session.thumbnails[image_path] = pixmap
+                    # Update widget in place (no widget destruction)
+                    widget.regenerate_thumbnail(pixmap)
+            else:
+                # Filters changed - need to recreate widgets
+                # Clear existing thumbnail widgets from layout
+                while self.container_layout.count():
+                    item = self.container_layout.takeAt(0)
+                    if item.widget():
+                        item.widget().deleteLater()
 
-                # Create new widget at new size
-                thumbnail_widget = ThumbnailWidget(pixmap, image_path, self.session, self)
-                self.thumbnail_widgets.append(thumbnail_widget)
-                self.container_layout.addWidget(thumbnail_widget)
+                self.thumbnail_widgets.clear()
 
-            # Add stretch
-            self.container_layout.addStretch()
+                # Regenerate thumbnails at new size
+                for image_path in visible_images:
+                    # Generate new thumbnail at updated size
+                    pixmap = self.thumbnailer.generate(image_path)
+
+                    # Update session cache with new size
+                    self.session.thumbnails[image_path] = pixmap
+
+                    # Create new widget at new size
+                    thumbnail_widget = ThumbnailWidget(pixmap, image_path, self.session, self)
+                    self.thumbnail_widgets.append(thumbnail_widget)
+                    self.container_layout.addWidget(thumbnail_widget)
+
+                # Add stretch
+                self.container_layout.addStretch()
 
             # Maintain selection indicator
             self._update_selection_indicator()

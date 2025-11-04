@@ -46,7 +46,7 @@ thumbnailer.set_size(value) and triggers regeneration.
 
 ## Implementation Approach
 
-**Step 1: Modify `_create_control_bar()` method**
+### Step 1: Modify `_create_control_bar()` method
 
 Store slider as instance variable and connect signal:
 
@@ -62,7 +62,7 @@ self.zoom_slider.valueChanged.connect(self.on_zoom_changed)
 control_layout.addWidget(self.zoom_slider)
 ```
 
-**Step 2: Add `on_zoom_changed(value)` method**
+### Step 2: Add `on_zoom_changed(value)` method
 
 Add after `on_filter_toggle()` method:
 
@@ -112,7 +112,7 @@ def on_zoom_changed(self, value: int) -> None:
     self._update_selection_indicator()
 ```
 
-**Step 3: Create test file**
+### Step 3: Create test file
 
 Create `tests/test_ui/test_thumbnail_strip.py` with tests:
 
@@ -124,7 +124,7 @@ Create `tests/test_ui/test_thumbnail_strip.py` with tests:
 - `test_zoom_at_minimum_value()` - Edge case at 100px
 - `test_zoom_at_maximum_value()` - Edge case at 400px
 
-**Step 4: Run tests and verify**
+### Step 4: Run tests and verify
 
 ```bash
 python -m pytest tests/test_ui/test_thumbnail_strip.py -v

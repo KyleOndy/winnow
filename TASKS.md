@@ -1,11 +1,5 @@
 # Tasks
 
-## Implement thumbnail regeneration on zoom
-
-Add regenerate_thumbnail() method that updates ThumbnailWidget label size,
-calls thumbnailer.generate() at new size, and updates QPixmap in session cache.
-Target ~2 seconds for 200 thumbnails.
-
 ## Write thumbnail zoom tests
 
 Create tests for slider changing thumbnail size, regeneration completing under
