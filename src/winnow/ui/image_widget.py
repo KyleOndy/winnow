@@ -227,8 +227,11 @@ class ImageWidget(QWidget):
         Scroll up zooms in to next stop, scroll down zooms out to previous stop.
         Uses standard zoom stops: 10%, 25%, 33%, 50%, 67%, 75%, 100%, 150%, 200%, 300%, 400%
 
+        The zoom is centered on the mouse cursor position, keeping the point under
+        the cursor fixed as the zoom changes.
+
         Args:
-            event: The wheel event containing scroll direction.
+            event: The wheel event containing scroll direction and position.
         """
         # Standard zoom stops (as percentages)
         zoom_stops = [10, 25, 33, 50, 67, 75, 100, 150, 200, 300, 400]
@@ -255,6 +258,30 @@ class ImageWidget(QWidget):
                 if stop < current_percentage:
                     new_zoom = stop / 100.0
                     break
+
+        # Adjust pan offset to zoom centered on mouse cursor
+        old_zoom = self.zoom_level
+        if old_zoom != new_zoom and old_zoom > 0:
+            zoom_ratio = new_zoom / old_zoom
+
+            # Get mouse position relative to widget center
+            target_size = self.fixed_size if self.fixed_size is not None else self.size()
+            mouse_pos = event.position()  # Mouse position in widget coordinates
+            mouse_offset_x = mouse_pos.x() - (target_size.width() / 2)
+            mouse_offset_y = mouse_pos.y() - (target_size.height() / 2)
+
+            # Calculate new pan offset to keep point under mouse fixed
+            # Formula: new_pan = old_pan * zoom_ratio + mouse_offset * (1 - zoom_ratio)
+            new_pan_x = self.pan_offset.x() * zoom_ratio + mouse_offset_x * (1 - zoom_ratio)
+            new_pan_y = self.pan_offset.y() * zoom_ratio + mouse_offset_y * (1 - zoom_ratio)
+
+            from PySide6.QtCore import QPoint
+
+            self.pan_offset = QPoint(int(new_pan_x), int(new_pan_y))
+
+            # Emit pan change signal if synchronized
+            if self.synchronized:
+                self.pan_changed.emit(self.pan_offset.x(), self.pan_offset.y())
 
         self.set_zoom(new_zoom, emit_signal=True)
 

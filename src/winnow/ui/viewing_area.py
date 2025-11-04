@@ -398,8 +398,13 @@ class ViewingArea(QWidget):
         - 1 photo: single position at (0, 0)
         - 2 photos: 1x2 horizontal layout
         - 3 photos: 1x3 horizontal layout
-        - 4 photos: 2x2 grid layout
-        - 5+ photos: dynamic grid with rows of 3
+        - 4 photos: 2x2 grid layout (centered as 2x2)
+        - 5+ photos: dynamic grid with rows of 3, with incomplete rows centered
+
+        For grids with incomplete final rows, the items are centered by offsetting
+        their column positions. For example:
+        - 7 photos: 3x3 grid with last row centered (columns 0,1,2 | 0,1,2 | 1)
+        - 5 photos: 2x3 grid with last row left-aligned (columns 0,1,2 | 0,1)
 
         Args:
             count: Number of photos to display.
@@ -418,8 +423,24 @@ class ViewingArea(QWidget):
         elif count == 4:
             return [(0, 0), (0, 1), (1, 0), (1, 1)]
         else:
-            # 5+ photos: rows of 3
-            return [(i // 3, i % 3) for i in range(count)]
+            # 5+ photos: rows of 3 with incomplete rows centered
+            max_cols = 3
+            positions = []
+
+            for i in range(count):
+                row = i // max_cols
+                col_in_row = i % max_cols
+
+                # Calculate number of items in this row
+                items_in_row = min(max_cols, count - row * max_cols)
+
+                # Center incomplete rows by offsetting columns
+                col_offset = (max_cols - items_in_row) // 2
+                col = col_in_row + col_offset
+
+                positions.append((row, col))
+
+            return positions
 
     def calculate_grid_dimensions(self, count: int) -> tuple[int, int]:
         """Calculate grid dimensions (rows, cols) for a given photo count.
@@ -695,10 +716,23 @@ class ViewingArea(QWidget):
         return None
 
     def resizeEvent(self, event) -> None:  # noqa: N802, ANN001
-        """Handle widget resize, updating overlay position.
+        """Handle widget resize, updating overlay position and grid layout.
+
+        When in comparison mode (multiple images), recalculates grid cell sizes
+        to fit the new window dimensions.
 
         Args:
             event: The resize event.
         """
         super().resizeEvent(event)
         self.update_zoom_overlay_position()
+
+        # Recalculate grid layout if in comparison mode
+        if len(self.image_widgets) > 1:
+            # Recalculate uniform cell size for new viewport dimensions
+            cell_size = self.calculate_uniform_cell_size(len(self.image_widgets))
+
+            # Update fixed_size for all widgets and refresh their display
+            for widget in self.image_widgets:
+                widget.fixed_size = cell_size
+                widget.update_display()

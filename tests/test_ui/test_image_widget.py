@@ -69,8 +69,12 @@ def test_zoom_wheel_event_zoom_in(qapp, portrait_image):
     assert widget.zoom_level == 1.0
 
     # Simulate wheel scroll up (positive delta)
+    # Mock position to be at center of widget
     event = Mock()
     event.angleDelta.return_value = Mock(y=Mock(return_value=120))
+    event.position.return_value = Mock(
+        x=Mock(return_value=widget.width() / 2), y=Mock(return_value=widget.height() / 2)
+    )
     widget.wheelEvent(event)
 
     # Zoom should jump to next stop: 150% (1.5)
@@ -86,8 +90,12 @@ def test_zoom_wheel_event_zoom_out(qapp, portrait_image):
     assert widget.zoom_level == 1.0
 
     # Simulate wheel scroll down (negative delta)
+    # Mock position to be at center of widget
     event = Mock()
     event.angleDelta.return_value = Mock(y=Mock(return_value=-120))
+    event.position.return_value = Mock(
+        x=Mock(return_value=widget.width() / 2), y=Mock(return_value=widget.height() / 2)
+    )
     widget.wheelEvent(event)
 
     # Zoom should jump to previous stop: 75% (0.75)
@@ -103,8 +111,12 @@ def test_zoom_clamps_at_minimum(qapp, portrait_image):
     widget.set_zoom(0.11, emit_signal=False)
 
     # Try to zoom out below minimum
+    # Mock position to be at center of widget
     event = Mock()
     event.angleDelta.return_value = Mock(y=Mock(return_value=-120))
+    event.position.return_value = Mock(
+        x=Mock(return_value=widget.width() / 2), y=Mock(return_value=widget.height() / 2)
+    )
     widget.wheelEvent(event)
 
     # Should clamp at 0.1
@@ -120,8 +132,12 @@ def test_zoom_clamps_at_maximum(qapp, portrait_image):
     widget.set_zoom(9.5, emit_signal=False)
 
     # Try to zoom in above maximum
+    # Mock position to be at center of widget
     event = Mock()
     event.angleDelta.return_value = Mock(y=Mock(return_value=120))
+    event.position.return_value = Mock(
+        x=Mock(return_value=widget.width() / 2), y=Mock(return_value=widget.height() / 2)
+    )
     widget.wheelEvent(event)
 
     # Should clamp at 4.0 (400% max zoom)

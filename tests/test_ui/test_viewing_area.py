@@ -198,13 +198,14 @@ def test_calculate_grid_layout_six_photos(qapp, tmp_path):
 
 
 def test_calculate_grid_layout_seven_photos(qapp, tmp_path):
-    """Test grid layout with seven photos continues pattern (3 rows)."""
+    """Test grid layout with seven photos continues pattern (3 rows) with centered last row."""
     session = Session(directory=tmp_path, images=[])
     viewing_area = ViewingArea(session)
 
     layout = viewing_area.calculate_grid_layout(7)
 
-    expected = [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (2, 0)]
+    # Last row (1 photo) should be centered at column 1
+    expected = [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (2, 1)]
     assert layout == expected
     assert len(layout) == 7
 
