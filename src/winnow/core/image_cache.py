@@ -142,6 +142,7 @@ class PyramidUpgradeTask(QRunnable):
         try:
             # Only upgrade if image still has a pyramid (not dropped)
             if self.path not in self.cache._pyramid_cache:
+                self.cache._on_upgrade_complete(self.path, success=False)
                 return
 
             # Generate high-quality pyramid
@@ -163,8 +164,12 @@ class PyramidUpgradeTask(QRunnable):
             self.cache._pyramid_cache[self.path] = smooth_pyramid
             self.cache._pyramid_quality[self.path] = "smooth"
 
+            # Notify cache of successful upgrade
+            self.cache._on_upgrade_complete(self.path, success=True)
+
         except Exception as e:
             print(f"Failed to upgrade pyramid for {self.path}: {e}")
+            self.cache._on_upgrade_complete(self.path, success=False)
 
 
 class ImageCache(QObject):
@@ -179,6 +184,12 @@ class ImageCache(QObject):
 
     # Signal emitted when all images are loaded
     loading_complete = Signal()
+
+    # Signal emitted when a pyramid is upgraded to smooth quality: (path, quality)
+    pyramid_upgraded = Signal(Path, str)
+
+    # Signal emitted when pyramid statistics change: (smooth_count, fast_count, none_count)
+    pyramid_stats_changed = Signal(int, int, int)
 
     def __init__(
         self,
@@ -214,6 +225,13 @@ class ImageCache(QObject):
 
         # Track actively viewed images (set by ViewingArea)
         self._active_images: set[Path] = set()
+
+        # LRU tracking: path -> last access timestamp
+        self._last_accessed: dict[Path, float] = {}
+
+        # Upgrade tracking
+        self._upgrade_queue_size = 0
+        self._upgrades_completed = 0
 
         # Loading state
         self._loaded_count = 0
@@ -321,11 +339,15 @@ class ImageCache(QObject):
         if self._loaded_count >= self._total_count:
             self._is_loading = False
             self.loading_complete.emit()
+            # Emit initial pyramid stats
+            self._emit_pyramid_stats()
             # Start background pyramid quality upgrades
             self._start_pyramid_upgrades()
 
     def get_pyramid(self, path: Path) -> dict[float, QPixmap] | None:
         """Get pre-generated zoom pyramid for an image.
+
+        Updates LRU tracking when pyramid is accessed.
 
         Args:
             path: Path to the image file
@@ -333,7 +355,13 @@ class ImageCache(QObject):
         Returns:
             Dictionary of zoom levels to pixmaps, or None if not cached
         """
-        return self._pyramid_cache.get(path)
+        import time
+
+        pyramid = self._pyramid_cache.get(path)
+        if pyramid is not None:
+            # Update LRU tracking
+            self._last_accessed[path] = time.time()
+        return pyramid
 
     def clear(self) -> None:
         """Clear all cached images and pyramids from memory."""
@@ -367,11 +395,65 @@ class ImageCache(QObject):
     def _should_generate_pyramid(self) -> bool:
         """Check if we should generate a pyramid for the next image.
 
+        Attempts smart replacement if memory limit is reached:
+        1. Try to replace oldest fast pyramid with smooth version
+        2. Try to drop oldest non-active pyramid
+
         Returns:
-            True if within memory budget, False otherwise
+            True if within memory budget or replacement successful, False otherwise
         """
         current_usage = self.get_memory_usage_mb()
-        return current_usage < self.max_memory_mb
+
+        if current_usage < self.max_memory_mb:
+            return True
+
+        # Memory limit reached - try smart replacement
+        replacement_candidate = self._find_replacement_candidate()
+        if replacement_candidate is not None:
+            self.drop_pyramid(replacement_candidate)
+            return True
+
+        return False
+
+    def _find_replacement_candidate(self) -> Path | None:
+        """Find the best pyramid to drop for replacement.
+
+        Priority order:
+        1. Oldest fast-quality pyramid (not currently viewed)
+        2. Oldest smooth-quality pyramid (not currently viewed)
+
+        Returns:
+            Path to the pyramid to drop, or None if no candidate found
+        """
+        # Separate fast and smooth pyramids
+        fast_pyramids = []
+        smooth_pyramids = []
+
+        for path in self._pyramid_cache:
+            # Skip actively viewed images
+            if path in self._active_images:
+                continue
+
+            quality = self._pyramid_quality.get(path, "fast")
+            last_access = self._last_accessed.get(path, 0.0)
+
+            if quality == "fast":
+                fast_pyramids.append((last_access, path))
+            else:
+                smooth_pyramids.append((last_access, path))
+
+        # Prioritize replacing fast pyramids first (lower quality)
+        if fast_pyramids:
+            # Sort by access time (oldest first)
+            fast_pyramids.sort()
+            return fast_pyramids[0][1]
+
+        # Fall back to smooth pyramids if no fast pyramids available
+        if smooth_pyramids:
+            smooth_pyramids.sort()
+            return smooth_pyramids[0][1]
+
+        return None
 
     def set_active_images(self, paths: set[Path]) -> None:
         """Update the set of actively viewed images.
@@ -408,12 +490,50 @@ class ImageCache(QObject):
         active_paths = list(self._active_images)
         other_paths = [p for p in self._pyramid_cache if p not in self._active_images]
 
+        # Reset upgrade tracking
+        self._upgrade_queue_size = 0
+        self._upgrades_completed = 0
+
         # Queue upgrades in priority order
         for path in active_paths + other_paths:
             # Only upgrade if still fast quality
             if self._pyramid_quality.get(path) == "fast":
                 pixmap = self._cache.get(path)
                 if pixmap is not None:
+                    self._upgrade_queue_size += 1
                     task = PyramidUpgradeTask(path, pixmap, self)
                     # Use lower priority for background tasks
                     self.thread_pool.start(task, priority=-1)
+
+    def _on_upgrade_complete(self, path: Path, success: bool) -> None:
+        """Callback when a pyramid upgrade task completes.
+
+        Args:
+            path: Path to the upgraded image
+            success: Whether the upgrade was successful
+        """
+        if success:
+            self._upgrades_completed += 1
+            # Emit signal for UI update
+            self.pyramid_upgraded.emit(path, "smooth")
+
+        # Emit pyramid stats update
+        self._emit_pyramid_stats()
+
+    def _emit_pyramid_stats(self) -> None:
+        """Emit current pyramid statistics signal."""
+        smooth_count = 0
+        fast_count = 0
+        none_count = 0
+
+        for path in self._cache:
+            if path in self._pyramid_cache:
+                quality = self._pyramid_quality.get(path, "fast")
+                if quality == "smooth":
+                    smooth_count += 1
+                else:
+                    fast_count += 1
+            else:
+                none_count += 1
+
+        self.pyramid_stats_changed.emit(smooth_count, fast_count, none_count)

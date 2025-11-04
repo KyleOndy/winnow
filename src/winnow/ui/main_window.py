@@ -65,6 +65,8 @@ class MainWindow(QMainWindow):
         self.thumbnail_strip.selection_changed.connect(self.viewing_area.set_images)
         # When photo status changes, update display (refreshes if filtering affected)
         self.viewing_area.photo_status_changed.connect(self.thumbnail_strip.on_photo_status_changed)
+        # When displayed images change, update pyramid status display
+        self.viewing_area.current_images_changed.connect(self._on_current_images_changed)
 
         layout.addWidget(self.viewing_area)
         layout.addWidget(self.thumbnail_strip)
@@ -84,6 +86,14 @@ class MainWindow(QMainWindow):
         # Loading progress label
         self.loading_label = QLabel("Ready")
         status_bar.addWidget(self.loading_label)
+
+        # Pyramid status label (shows current image pyramid info)
+        self.pyramid_status_label = QLabel("")
+        status_bar.addWidget(self.pyramid_status_label)
+
+        # Pyramid statistics label (shows overall pyramid stats)
+        self.pyramid_stats_label = QLabel("")
+        status_bar.addPermanentWidget(self.pyramid_stats_label)
 
         # Memory usage label (permanent widget on the right)
         self.memory_label = QLabel("Memory: 0 MB")
@@ -112,6 +122,7 @@ class MainWindow(QMainWindow):
         # Connect progress signals to update status bar
         self.session.image_cache.progress.connect(self._on_cache_progress)
         self.session.image_cache.loading_complete.connect(self._on_cache_complete)
+        self.session.image_cache.pyramid_stats_changed.connect(self._on_pyramid_stats_changed)
 
         # Start loading in background (non-blocking)
         self.session.image_cache.start_loading()
@@ -142,12 +153,118 @@ class MainWindow(QMainWindow):
     def _on_cache_complete(self) -> None:
         """Update status bar when cache loading is complete."""
         total = len(self.session.images)
-        self.loading_label.setText(f"Loaded {total} images")
+
+        # Check if upgrades are queued
+        if self.session.image_cache and self.session.image_cache._upgrade_queue_size > 0:
+            self.loading_label.setText(f"Loaded {total} images - Upgrading pyramids...")
+        else:
+            self.loading_label.setText(f"Loaded {total} images")
 
         # Final memory usage update
         if self.session.image_cache:
             memory_mb = self.session.image_cache.get_memory_usage_mb()
             self.memory_label.setText(f"Memory: {memory_mb:.1f} MB")
+
+    @Slot(int, int, int)
+    def _on_pyramid_stats_changed(
+        self, smooth_count: int, fast_count: int, none_count: int
+    ) -> None:
+        """Update status bar with pyramid statistics.
+
+        Args:
+            smooth_count: Number of pyramids with smooth quality
+            fast_count: Number of pyramids with fast quality
+            none_count: Number of images without pyramids
+        """
+        total_pyramids = smooth_count + fast_count
+
+        # Update pyramid stats label
+        if total_pyramids == 0:
+            self.pyramid_stats_label.setText("")
+        else:
+            stats_text = f"Pyramids: {smooth_count} smooth | {fast_count} fast"
+            if none_count > 0:
+                stats_text += f" | {none_count} none"
+            self.pyramid_stats_label.setText(stats_text)
+
+        # Update loading label if upgrades are in progress
+        if self.session.image_cache:
+            cache = self.session.image_cache
+            if cache._upgrade_queue_size > 0:
+                completed = cache._upgrades_completed
+                total_upgrades = cache._upgrade_queue_size
+                percentage = (completed / total_upgrades * 100) if total_upgrades > 0 else 0
+
+                if completed < total_upgrades:
+                    self.loading_label.setText(
+                        f"Upgrading pyramids: {completed}/{total_upgrades} ({percentage:.0f}%)"
+                    )
+                else:
+                    self.loading_label.setText("Ready - All pyramids upgraded")
+
+        # Update memory usage
+        if self.session.image_cache:
+            memory_mb = self.session.image_cache.get_memory_usage_mb()
+            memory_percentage = (
+                (memory_mb / self.max_memory_mb * 100) if self.max_memory_mb > 0 else 0
+            )
+
+            # Color code based on memory pressure
+            if memory_percentage < 75:
+                color = "#2d5016"  # Green (dark for status bar)
+            elif memory_percentage < 90:
+                color = "#8b6914"  # Yellow/amber (dark)
+            else:
+                color = "#8b0000"  # Red (dark)
+
+            self.memory_label.setText(
+                f"<span style='color: {color};'>Memory: {memory_mb:.0f} MB ({memory_percentage:.0f}%)</span>"
+            )
+
+    @Slot(list)
+    def _on_current_images_changed(self, paths: list[Path]) -> None:
+        """Update pyramid status label when displayed images change.
+
+        Args:
+            paths: List of paths to currently displayed images
+        """
+        if not paths or not self.session.image_cache:
+            self.pyramid_status_label.setText("")
+            return
+
+        # Get pyramid quality for each displayed image
+        qualities = []
+        for path in paths:
+            if path in self.session.image_cache._pyramid_cache:
+                quality = self.session.image_cache._pyramid_quality.get(path, "fast")
+                qualities.append(quality)
+            else:
+                qualities.append("none")
+
+        # Format status message
+        if len(paths) == 1:
+            quality = qualities[0]
+            if quality == "none":
+                status_text = "Current: No pyramid"
+            else:
+                status_text = f"Current: {quality.capitalize()}"
+        else:
+            # Multiple images - show summary
+            smooth_count = qualities.count("smooth")
+            fast_count = qualities.count("fast")
+            none_count = qualities.count("none")
+
+            parts = []
+            if smooth_count > 0:
+                parts.append(f"{smooth_count} smooth")
+            if fast_count > 0:
+                parts.append(f"{fast_count} fast")
+            if none_count > 0:
+                parts.append(f"{none_count} none")
+
+            status_text = f"Current: {', '.join(parts)}"
+
+        self.pyramid_status_label.setText(status_text)
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         """Handle window close event.

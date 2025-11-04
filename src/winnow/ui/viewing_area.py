@@ -339,9 +339,11 @@ class ViewingArea(QWidget):
 
     Signals:
         photo_status_changed(Path): Emitted when a photo's status changes via overlay.
+        current_images_changed(list): Emitted when displayed images change (list of Paths).
     """
 
     photo_status_changed = Signal(Path)
+    current_images_changed = Signal(list)
 
     def __init__(self, session: Session) -> None:
         """Initialize the ViewingArea with grid layout and empty state.
@@ -557,6 +559,9 @@ class ViewingArea(QWidget):
             self.zoom_overlay.raise_()
             self.update_zoom_overlay_position()
             self.zoom_overlay.update_zoom_label()
+
+        # Emit signal with current images
+        self.current_images_changed.emit(paths)
 
     def resizeEvent(self, event) -> None:  # noqa: N802, ANN001
         """Handle widget resize, updating overlay position.
