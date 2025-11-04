@@ -642,13 +642,12 @@ class ViewingArea(QWidget):
             next_image = self._find_next_undeleted_image(path)
             if next_image is not None:
                 # Auto-advance to next image
+                # Note: set_images will emit current_images_changed signal
+                # which will update the thumbnail selection via connected slot
                 self.set_images([next_image])
-                # Update session selection
-                self.session.selected = [next_image]
             else:
                 # No more images available - show empty state
                 self.set_images([])
-                self.session.selected = []
         else:
             # Multiple images: just remove the deleted one
             remaining_paths = [p for p in current_paths if p != path]

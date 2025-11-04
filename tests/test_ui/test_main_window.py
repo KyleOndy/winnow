@@ -346,7 +346,7 @@ def test_thumbnail_click_single_selection(qapp, portrait_image, landscape_image)
     assert window.session.selected[0] == first_widget.path
 
     # Verify first widget has blue selection border
-    assert "border: 6px solid #2196F3" in first_widget.styleSheet()
+    assert "border: 5px solid #2196F3" in first_widget.styleSheet()
 
 
 def test_thumbnail_click_replaces_selection(qapp, portrait_image, landscape_image):
@@ -386,10 +386,10 @@ def test_thumbnail_click_replaces_selection(qapp, portrait_image, landscape_imag
     assert window.session.selected[0] == second_widget.path
 
     # Verify first widget no longer has selection border
-    assert "border: 6px solid #2196F3" not in first_widget.styleSheet()
+    assert "border: 5px solid #2196F3" not in first_widget.styleSheet()
 
     # Verify second widget has selection border
-    assert "border: 6px solid #2196F3" in second_widget.styleSheet()
+    assert "border: 5px solid #2196F3" in second_widget.styleSheet()
 
 
 def test_thumbnail_ctrl_click_multi_select(qapp, portrait_image, landscape_image):
@@ -430,8 +430,8 @@ def test_thumbnail_ctrl_click_multi_select(qapp, portrait_image, landscape_image
     assert second_widget.path in window.session.selected
 
     # Verify both widgets have selection borders
-    assert "border: 6px solid #2196F3" in first_widget.styleSheet()
-    assert "border: 6px solid #2196F3" in second_widget.styleSheet()
+    assert "border: 5px solid #2196F3" in first_widget.styleSheet()
+    assert "border: 5px solid #2196F3" in second_widget.styleSheet()
 
 
 def test_thumbnail_ctrl_click_toggle_deselect(qapp, portrait_image, landscape_image):
@@ -484,7 +484,7 @@ def test_thumbnail_ctrl_click_toggle_deselect(qapp, portrait_image, landscape_im
     assert window.session.selected[0] == first_widget.path
 
     # Verify second widget no longer has selection border
-    assert "border: 6px solid #2196F3" not in second_widget.styleSheet()
+    assert "border: 5px solid #2196F3" not in second_widget.styleSheet()
 
 
 def test_thumbnail_shift_click_range_selection(qapp, portrait_image, landscape_image, square_image):
@@ -526,9 +526,9 @@ def test_thumbnail_shift_click_range_selection(qapp, portrait_image, landscape_i
     assert third_widget.path in window.session.selected
 
     # Verify all have selection borders
-    assert "border: 6px solid #2196F3" in first_widget.styleSheet()
-    assert "border: 6px solid #2196F3" in thumbnail_widgets[1].styleSheet()
-    assert "border: 6px solid #2196F3" in third_widget.styleSheet()
+    assert "border: 5px solid #2196F3" in first_widget.styleSheet()
+    assert "border: 5px solid #2196F3" in thumbnail_widgets[1].styleSheet()
+    assert "border: 5px solid #2196F3" in third_widget.styleSheet()
 
 
 def test_thumbnail_shift_click_backwards_range(qapp, portrait_image, landscape_image, square_image):
@@ -901,8 +901,8 @@ def test_thumbnail_selection_updates_all_borders(qapp, portrait_image, landscape
     second_widget = thumbnail_widgets[1]
 
     # Initially, no selection borders
-    assert "border: 6px solid #2196F3" not in first_widget.styleSheet()
-    assert "border: 6px solid #2196F3" not in second_widget.styleSheet()
+    assert "border: 5px solid #2196F3" not in first_widget.styleSheet()
+    assert "border: 5px solid #2196F3" not in second_widget.styleSheet()
 
     # Click first thumbnail
     first_widget.mousePressEvent(
@@ -916,8 +916,8 @@ def test_thumbnail_selection_updates_all_borders(qapp, portrait_image, landscape
     )
 
     # First has selection, second doesn't
-    assert "border: 6px solid #2196F3" in first_widget.styleSheet()
-    assert "border: 6px solid #2196F3" not in second_widget.styleSheet()
+    assert "border: 5px solid #2196F3" in first_widget.styleSheet()
+    assert "border: 5px solid #2196F3" not in second_widget.styleSheet()
 
     # Click second thumbnail (replacing selection)
     second_widget.mousePressEvent(
@@ -931,8 +931,8 @@ def test_thumbnail_selection_updates_all_borders(qapp, portrait_image, landscape
     )
 
     # First no longer has selection, second does
-    assert "border: 6px solid #2196F3" not in first_widget.styleSheet()
-    assert "border: 6px solid #2196F3" in second_widget.styleSheet()
+    assert "border: 5px solid #2196F3" not in first_widget.styleSheet()
+    assert "border: 5px solid #2196F3" in second_widget.styleSheet()
 
 
 # ViewingArea integration tests
@@ -1275,7 +1275,7 @@ def test_status_change_via_overlay_updates_thumbnail_border_keeper(
     )
 
     # Verify thumbnail now has selection border (blue 3px)
-    assert "border: 6px solid #2196F3" in first_widget.styleSheet()
+    assert "border: 5px solid #2196F3" in first_widget.styleSheet()
 
     # Get ImageWidget and click keeper button
     assert len(window.viewing_area.image_widgets) == 1
@@ -1301,7 +1301,7 @@ def test_status_change_via_overlay_updates_thumbnail_border_keeper(
     )
 
     # Now thumbnail should show keeper border (green 2px)
-    assert "border: 5px solid #4CAF50" in first_widget.styleSheet()
+    assert "border: 4px solid #4CAF50" in first_widget.styleSheet()
 
 
 @pytest.mark.integration
@@ -1336,7 +1336,7 @@ def test_status_change_via_overlay_updates_thumbnail_border_delete(
     )
 
     # Verify thumbnail now has selection border (blue 3px)
-    assert "border: 6px solid #2196F3" in first_widget.styleSheet()
+    assert "border: 5px solid #2196F3" in first_widget.styleSheet()
 
     # Get ImageWidget and click delete button
     assert len(window.viewing_area.image_widgets) == 1

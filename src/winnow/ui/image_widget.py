@@ -7,9 +7,17 @@ plus a status overlay for marking photos as keeper/delete/unmarked.
 from pathlib import Path
 
 from PIL import Image, ImageOps
-from PySide6.QtCore import QPoint, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QImage, QMouseEvent, QPixmap, QWheelEvent
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QGestureEvent,
+    QHBoxLayout,
+    QLabel,
+    QPinchGesture,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from winnow.core.session import PhotoStatus, Session
 
@@ -76,6 +84,9 @@ class ImageWidget(QWidget):
 
         # Build UI
         self.setup_ui()
+
+        # Enable pinch gesture for trackpad support
+        self.grabGesture(Qt.GestureType.PinchGesture)
 
         # Initial display
         self.update_display()
@@ -284,6 +295,83 @@ class ImageWidget(QWidget):
                 self.pan_changed.emit(self.pan_offset.x(), self.pan_offset.y())
 
         self.set_zoom(new_zoom, emit_signal=True)
+
+    def event(self, event: QEvent) -> bool:  # noqa: N802
+        """Override event() to intercept gesture events.
+
+        Args:
+            event: The event to process.
+
+        Returns:
+            True if the event was handled, False otherwise.
+        """
+        if event.type() == QEvent.Type.Gesture:
+            return self.gestureEvent(event)
+        return super().event(event)
+
+    def gestureEvent(self, event: QGestureEvent) -> bool:  # noqa: N802
+        """Handle gesture events for pinch-to-zoom.
+
+        Args:
+            event: The gesture event to process.
+
+        Returns:
+            True if the gesture was handled, False otherwise.
+        """
+        gesture = event.gesture(Qt.GestureType.PinchGesture)
+        if gesture:
+            return self.pinch_triggered(gesture)
+        return False
+
+    def pinch_triggered(self, gesture: QPinchGesture) -> bool:
+        """Handle pinch gesture for trackpad zoom.
+
+        Args:
+            gesture: The pinch gesture containing scale and center point.
+
+        Returns:
+            True if the gesture was handled.
+        """
+        if gesture.state() == Qt.GestureState.GestureUpdated:
+            # Get scale factor (relative change since last update)
+            scale_factor = gesture.scaleFactor()
+
+            # Calculate new zoom level
+            new_zoom = self.zoom_level * scale_factor
+
+            # Standard zoom stops (as percentages)
+            zoom_stops = [0.10, 0.25, 0.33, 0.50, 0.67, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0]
+
+            # Snap to nearest zoom stop for cleaner feel
+            new_zoom = min(zoom_stops, key=lambda x: abs(x - new_zoom))
+
+            # Clamp to valid range
+            new_zoom = max(0.10, min(4.0, new_zoom))
+
+            # Adjust pan offset to zoom centered on pinch center
+            old_zoom = self.zoom_level
+            if old_zoom != new_zoom and old_zoom > 0:
+                zoom_ratio = new_zoom / old_zoom
+
+                # Get pinch center position relative to widget center
+                target_size = self.fixed_size if self.fixed_size is not None else self.size()
+                center_point = gesture.centerPoint()
+                center_offset_x = center_point.x() - (target_size.width() / 2)
+                center_offset_y = center_point.y() - (target_size.height() / 2)
+
+                # Calculate new pan offset to keep pinch center fixed
+                new_pan_x = self.pan_offset.x() * zoom_ratio + center_offset_x * (1 - zoom_ratio)
+                new_pan_y = self.pan_offset.y() * zoom_ratio + center_offset_y * (1 - zoom_ratio)
+
+                self.pan_offset = QPoint(int(new_pan_x), int(new_pan_y))
+
+                # Emit pan change signal if synchronized
+                if self.synchronized:
+                    self.pan_changed.emit(self.pan_offset.x(), self.pan_offset.y())
+
+            self.set_zoom(new_zoom, emit_signal=True)
+
+        return True
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         """Start panning on left button press.

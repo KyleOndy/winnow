@@ -36,15 +36,18 @@ class ImageLoadTask(QRunnable):
             # Check if we should generate pyramid (memory limit check)
             pyramid = None
             quality = None
-            if self.cache._should_generate_pyramid():
+            pyramid_requested = self.cache._should_generate_pyramid()
+            if pyramid_requested:
                 # Use fast transformation for initial load (speed priority)
                 pyramid = self._generate_zoom_pyramid(pixmap, use_smooth=False)
                 quality = "fast"
 
-            self.cache._on_image_loaded(self.path, pixmap, pyramid, quality, success=True)
+            self.cache._on_image_loaded(self.path, pixmap, pyramid, quality, success=True, pyramid_requested=pyramid_requested)
         except Exception as e:
             print(f"Failed to load {self.path}: {e}")
-            self.cache._on_image_loaded(self.path, None, None, None, success=False)
+            # If pyramid was requested, we need to decrement counter even on failure
+            pyramid_requested = False  # We didn't increment counter if exception occurred before _should_generate_pyramid()
+            self.cache._on_image_loaded(self.path, None, None, None, success=False, pyramid_requested=pyramid_requested)
 
     def _load_image(self) -> QPixmap:
         """Load full-resolution image with EXIF orientation applied.
@@ -324,6 +327,7 @@ class ImageCache(QObject):
         pyramid: dict[float, QPixmap] | None,
         quality: str | None,
         success: bool,
+        pyramid_requested: bool = False,
     ) -> None:
         """Callback when an image load task completes.
 
@@ -333,6 +337,7 @@ class ImageCache(QObject):
             pyramid: Pre-generated zoom pyramid, or None if loading failed
             quality: Pyramid quality ('fast' or 'smooth'), or None if no pyramid
             success: Whether the load was successful
+            pyramid_requested: Whether pyramid generation was requested (counter was incremented)
         """
         if self._is_cancelled:
             return
@@ -345,8 +350,9 @@ class ImageCache(QObject):
                 self._pyramid_quality[path] = quality or "fast"
                 pyramid_generated = True
 
-        # Decrement in-flight counter if a pyramid was expected
-        if pyramid_generated or pyramid is not None:
+        # Decrement in-flight counter if a pyramid was requested (counter was incremented)
+        # This fixes the counter leak bug where failed pyramid generation wouldn't decrement
+        if pyramid_requested:
             with self._memory_lock:
                 self._inflight_pyramid_count = max(0, self._inflight_pyramid_count - 1)
 

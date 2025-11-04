@@ -69,6 +69,8 @@ class MainWindow(QMainWindow):
         self.viewing_area.photo_status_changed.connect(self.viewing_area.on_photo_status_changed)
         # When displayed images change, update pyramid status display
         self.viewing_area.current_images_changed.connect(self._on_current_images_changed)
+        # Sync thumbnail selection when viewing area changes (e.g., auto-advance)
+        self.viewing_area.current_images_changed.connect(self.thumbnail_strip.set_selection)
 
         layout.addWidget(self.viewing_area)
         layout.addWidget(self.thumbnail_strip)
@@ -243,13 +245,17 @@ class MainWindow(QMainWindow):
             else:
                 qualities.append("none")
 
-        # Format status message
+        # Format status message with user-friendly labels
+        quality_labels = {
+            "none": "Standard",
+            "fast": "Fast",
+            "smooth": "Smooth",
+        }
+
         if len(paths) == 1:
             quality = qualities[0]
-            if quality == "none":
-                status_text = "Current: No pyramid"
-            else:
-                status_text = f"Current: {quality.capitalize()}"
+            label = quality_labels.get(quality, quality.capitalize())
+            status_text = f"Zoom: {label}"
         else:
             # Multiple images - show summary
             smooth_count = qualities.count("smooth")
@@ -262,9 +268,9 @@ class MainWindow(QMainWindow):
             if fast_count > 0:
                 parts.append(f"{fast_count} fast")
             if none_count > 0:
-                parts.append(f"{none_count} none")
+                parts.append(f"{none_count} standard")
 
-            status_text = f"Current: {', '.join(parts)}"
+            status_text = f"Zoom: {', '.join(parts)}"
 
         self.pyramid_status_label.setText(status_text)
 

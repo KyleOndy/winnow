@@ -7,8 +7,9 @@ Currently a placeholder, will be extended to show scrollable thumbnails with sel
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QMouseEvent, QPixmap
+from PySide6.QtGui import QColor, QMouseEvent, QPixmap
 from PySide6.QtWidgets import (
+    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -84,33 +85,66 @@ class ThumbnailWidget(QLabel):
     def update_appearance(self) -> None:
         """Update the widget's border based on current session state.
 
-        Checks the photo's selection and status state, then applies the
-        appropriate border color and width. Selection takes priority over status.
-        """
-        # Priority order: selected > keeper > delete > unmarked
-        if self.path in self.session.selected:
-            # Selected: blue 6px border with shadow for maximum visibility
-            border_style = """
-                border: 6px solid #2196F3;
-                box-shadow: 0 0 8px rgba(33, 150, 243, 0.6);
-            """
-        elif self.session.get_status(self.path) == PhotoStatus.KEEPER:
-            # Keeper: green 5px border with shadow
-            border_style = """
-                border: 5px solid #4CAF50;
-                box-shadow: 0 0 6px rgba(76, 175, 80, 0.5);
-            """
-        elif self.session.get_status(self.path) == PhotoStatus.DELETE:
-            # Delete: red 5px border with shadow
-            border_style = """
-                border: 5px solid #F44336;
-                box-shadow: 0 0 6px rgba(244, 67, 54, 0.5);
-            """
-        else:
-            # Unmarked: gray 3px border (more visible than 1px)
-            border_style = "border: 3px solid #757575;"
+        Shows dual borders when both selected and has status:
+        - Outer border: selection (blue 5px) or status color (green/red 4px)
+        - Outline: status color (green/red 3px) when selected
+        - Shadow: matching the primary color
 
-        self.setStyleSheet(border_style)
+        Uses QGraphicsDropShadowEffect for proper Qt-compatible shadows.
+        """
+        is_selected = self.path in self.session.selected
+        status = self.session.get_status(self.path)
+
+        # Determine border, outline, and shadow based on selection + status
+        if is_selected:
+            # Selected: blue outer border
+            border = "5px solid #2196F3"
+            shadow_color = QColor(33, 150, 243, 153)  # Blue shadow
+            shadow_blur = 8
+
+            # Add status outline if not unmarked
+            if status == PhotoStatus.KEEPER:
+                outline = "3px solid #4CAF50"  # Green inner
+            elif status == PhotoStatus.DELETE:
+                outline = "3px solid #F44336"  # Red inner
+            else:
+                outline = None
+        elif status == PhotoStatus.KEEPER:
+            # Keeper: green border with shadow
+            border = "4px solid #4CAF50"
+            shadow_color = QColor(76, 175, 80, 128)
+            shadow_blur = 6
+            outline = None
+        elif status == PhotoStatus.DELETE:
+            # Delete: red border with shadow
+            border = "4px solid #F44336"
+            shadow_color = QColor(244, 67, 54, 128)
+            shadow_blur = 6
+            outline = None
+        else:
+            # Unmarked: gray border (no shadow)
+            border = "3px solid #757575"
+            shadow_color = None
+            shadow_blur = 0
+            outline = None
+
+        # Apply styles
+        if outline:
+            style = f"border: {border}; outline: {outline}; outline-offset: -4px;"
+        else:
+            style = f"border: {border};"
+
+        self.setStyleSheet(style)
+
+        # Apply shadow effect if needed
+        if shadow_color:
+            shadow = QGraphicsDropShadowEffect()
+            shadow.setBlurRadius(shadow_blur)
+            shadow.setColor(shadow_color)
+            shadow.setOffset(0, 0)
+            self.setGraphicsEffect(shadow)
+        else:
+            self.setGraphicsEffect(None)
 
 
 class ThumbnailStrip(QWidget):
@@ -155,8 +189,8 @@ class ThumbnailStrip(QWidget):
         main_layout.addWidget(control_bar)
 
         # Create scrollable thumbnail container (~180px height)
-        scroll_area = self._create_thumbnail_scroll_area()
-        main_layout.addWidget(scroll_area)
+        self.scroll_area = self._create_thumbnail_scroll_area()
+        main_layout.addWidget(self.scroll_area)
 
     def handle_thumbnail_click(self, path: Path, ctrl_pressed: bool, shift_pressed: bool) -> None:
         """Handle thumbnail click for single, multi, or range selection.
@@ -218,6 +252,50 @@ class ThumbnailStrip(QWidget):
 
         # Emit signal with current selection
         self.selection_changed.emit(list(self.session.selected))
+
+    def set_selection(self, paths: list[Path]) -> None:
+        """Programmatically update selection without emitting signals.
+
+        This method is used when selection changes come from external sources
+        (e.g., auto-advance in viewing area) to keep the thumbnail strip in sync.
+
+        Args:
+            paths: List of paths to select. Empty list clears selection.
+        """
+        # Check if selection is already correct (avoid circular updates)
+        if list(self.session.selected) == paths:
+            return
+
+        # Update session selection
+        self.session.selected.clear()
+        self.session.selected.extend(paths)
+
+        # Update last_clicked_path to the first selected item for future Shift+click
+        self.last_clicked_path = paths[0] if paths else None
+
+        # Update all thumbnail borders to reflect new selection state
+        for widget in self.thumbnail_widgets:
+            widget.update_appearance()
+
+        # Update selection indicator
+        self._update_selection_indicator()
+
+        # Scroll to make the first selected thumbnail visible
+        if paths:
+            self._scroll_to_path(paths[0])
+
+    def _scroll_to_path(self, path: Path) -> None:
+        """Scroll the thumbnail strip to make a specific path visible.
+
+        Args:
+            path: Path to the thumbnail to scroll to.
+        """
+        # Find the thumbnail widget for this path
+        for widget in self.thumbnail_widgets:
+            if widget.path == path:
+                # Ensure the widget is visible in the scroll area
+                self.scroll_area.ensureWidgetVisible(widget)
+                break
 
     def _create_control_bar(self) -> QWidget:
         """Create the control bar with filter buttons and zoom slider.
