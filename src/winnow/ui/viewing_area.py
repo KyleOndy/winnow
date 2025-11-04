@@ -488,6 +488,15 @@ class ViewingArea(QWidget):
             paths: List of Path objects for selected images.
                    Empty list shows the empty state message.
         """
+        # Save current zoom/pan state before clearing widgets
+        saved_zoom_level = None
+        saved_pan_offset = None
+        if self.image_widgets:
+            # Get zoom/pan from first widget to apply to all new widgets
+            first_widget = self.image_widgets[0]
+            saved_zoom_level = first_widget.zoom_level
+            saved_pan_offset = first_widget.pan_offset
+
         # Clear any existing widgets
         self.clear_widgets()
 
@@ -515,6 +524,11 @@ class ViewingArea(QWidget):
 
             self.layout().addWidget(widget, 0, 0)
             self.image_widgets.append(widget)
+
+            # Apply saved zoom/pan state if available
+            if saved_zoom_level is not None and saved_pan_offset is not None:
+                widget.set_zoom(saved_zoom_level, emit_signal=False)
+                widget.set_pan(saved_pan_offset.x(), saved_pan_offset.y(), emit_signal=False)
 
             # Show zoom controls for single image
             self.zoom_overlay.show()
@@ -553,6 +567,11 @@ class ViewingArea(QWidget):
 
                 # Register with sync controller
                 self.sync_controller.add_widget(widget)
+
+                # Apply saved zoom/pan state if available
+                if saved_zoom_level is not None and saved_pan_offset is not None:
+                    widget.set_zoom(saved_zoom_level, emit_signal=False)
+                    widget.set_pan(saved_pan_offset.x(), saved_pan_offset.y(), emit_signal=False)
 
             # Show zoom controls for comparison mode
             self.zoom_overlay.show()
