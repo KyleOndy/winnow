@@ -89,17 +89,26 @@ class ThumbnailWidget(QLabel):
         """
         # Priority order: selected > keeper > delete > unmarked
         if self.path in self.session.selected:
-            # Selected: blue 3px border
-            border_style = "border: 3px solid #2196F3;"
+            # Selected: blue 6px border with shadow for maximum visibility
+            border_style = """
+                border: 6px solid #2196F3;
+                box-shadow: 0 0 8px rgba(33, 150, 243, 0.6);
+            """
         elif self.session.get_status(self.path) == PhotoStatus.KEEPER:
-            # Keeper: green 2px border
-            border_style = "border: 2px solid #4CAF50;"
+            # Keeper: green 5px border with shadow
+            border_style = """
+                border: 5px solid #4CAF50;
+                box-shadow: 0 0 6px rgba(76, 175, 80, 0.5);
+            """
         elif self.session.get_status(self.path) == PhotoStatus.DELETE:
-            # Delete: red 2px border
-            border_style = "border: 2px solid #F44336;"
+            # Delete: red 5px border with shadow
+            border_style = """
+                border: 5px solid #F44336;
+                box-shadow: 0 0 6px rgba(244, 67, 54, 0.5);
+            """
         else:
-            # Unmarked: gray 1px border
-            border_style = "border: 1px solid #757575;"
+            # Unmarked: gray 3px border (more visible than 1px)
+            border_style = "border: 3px solid #757575;"
 
         self.setStyleSheet(border_style)
 

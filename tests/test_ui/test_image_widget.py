@@ -152,6 +152,7 @@ def test_pan_mouse_press_captures_position(qapp, portrait_image):
     event = Mock()
     event.button.return_value = Qt.MouseButton.LeftButton
     event.pos.return_value = QPoint(100, 150)
+    event.modifiers.return_value = Qt.KeyboardModifier.NoModifier
 
     widget.mousePressEvent(event)
 

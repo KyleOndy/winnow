@@ -27,10 +27,12 @@ class ImageWidget(QWidget):
     Signals:
         zoom_changed(float): Emitted when zoom level changes (if synchronized)
         pan_changed(int, int): Emitted when pan offset changes (if synchronized)
+        remove_from_comparison: Emitted when Ctrl+click to remove from comparison
     """
 
     zoom_changed = Signal(float)
     pan_changed = Signal(int, int)
+    remove_from_comparison = Signal()
 
     def __init__(
         self,
@@ -55,8 +57,11 @@ class ImageWidget(QWidget):
 
         # Zoom/pan state
         self.zoom_level = 1.0
-        self.pan_offset = QPoint(0, 0)
+        self.pan_offset = QPoint(0, 0)  # Synchronized pan offset (shared across images)
+        self.individual_pan_offset = QPoint(0, 0)  # Individual pan offset (this image only)
         self.last_mouse_pos: QPoint | None = None
+        self.is_shift_panning = False  # Track if currently shift-panning
+        self.is_ctrl_click = False  # Track if Ctrl was pressed on mouse down
 
         # Scaled image cache - prevents re-scaling on every pan
         self.scaled_pixmap_cache: QPixmap | None = None
@@ -197,9 +202,11 @@ class ImageWidget(QWidget):
             if scaled.width() > target_size.width() or scaled.height() > target_size.height():
                 from PySide6.QtCore import QRect
 
-                # Center point (accounting for pan offset)
-                center_x = scaled.width() // 2 - self.pan_offset.x()
-                center_y = scaled.height() // 2 - self.pan_offset.y()
+                # Center point (accounting for both synchronized and individual pan offsets)
+                total_pan_x = self.pan_offset.x() + self.individual_pan_offset.x()
+                total_pan_y = self.pan_offset.y() + self.individual_pan_offset.y()
+                center_x = scaled.width() // 2 - total_pan_x
+                center_y = scaled.height() // 2 - total_pan_y
 
                 # Crop rectangle
                 crop_x = max(0, center_x - target_size.width() // 2)
@@ -254,36 +261,67 @@ class ImageWidget(QWidget):
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         """Start panning on left button press.
 
+        Special behaviors:
+        - Ctrl+click: Remove from comparison (no panning)
+        - Shift+drag: Pan only this image (individual pan offset)
+        - Normal drag: Pan all synchronized images together
+
         Args:
             event: The mouse event containing button and position info.
         """
         if event.button() == Qt.MouseButton.LeftButton:
+            # Check for Ctrl modifier (for removal from comparison)
+            self.is_ctrl_click = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+
+            # If Ctrl is pressed, don't start panning
+            if self.is_ctrl_click:
+                return
+
             self.last_mouse_pos = event.pos()
+            # Check if Shift key is pressed for individual panning
+            self.is_shift_panning = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         """Handle panning during mouse drag.
+
+        If Shift key was pressed on mouse down, pan only this image individually.
+        Otherwise, pan all synchronized images together.
 
         Args:
             event: The mouse event containing current position.
         """
         if self.last_mouse_pos is not None:
             delta = event.pos() - self.last_mouse_pos
-            self.pan_offset += delta
             self.last_mouse_pos = event.pos()
 
-            if self.synchronized:
-                self.pan_changed.emit(self.pan_offset.x(), self.pan_offset.y())
+            if self.is_shift_panning:
+                # Shift panning: update individual offset only (no sync signal)
+                self.individual_pan_offset += delta
+            else:
+                # Normal panning: update synchronized offset
+                self.pan_offset += delta
+                if self.synchronized:
+                    self.pan_changed.emit(self.pan_offset.x(), self.pan_offset.y())
 
             self.update_display()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         """Stop panning on left button release.
 
+        If Ctrl was pressed on mouse down, emit signal to remove from comparison.
+
         Args:
             event: The mouse event containing button info.
         """
         if event.button() == Qt.MouseButton.LeftButton:
+            # If this was a Ctrl+click, emit removal signal
+            if self.is_ctrl_click:
+                self.remove_from_comparison.emit()
+                self.is_ctrl_click = False
+                return
+
             self.last_mouse_pos = None
+            self.is_shift_panning = False
 
     def set_zoom(self, zoom_level: float, emit_signal: bool = True) -> None:
         """Set zoom level programmatically.

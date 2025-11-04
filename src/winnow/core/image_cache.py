@@ -5,6 +5,7 @@ into RAM at startup. Images are loaded in parallel using multiple threads
 for maximum throughput on systems with fast storage and ample memory.
 """
 
+import threading
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -210,8 +211,13 @@ class ImageCache(QObject):
         self.image_paths = image_paths
         self.max_threads = max_threads
         self.max_memory_mb = max_memory_mb
+
+        # Scale thread count for low memory limits
+        # For every 512MB, allow 1 thread (minimum 2, maximum max_threads)
+        scaled_threads = max(2, min(max_threads, int(max_memory_mb / 512)))
+
         self.thread_pool = QThreadPool.globalInstance()
-        self.thread_pool.setMaxThreadCount(max_threads)
+        self.thread_pool.setMaxThreadCount(scaled_threads)
 
         # Cache storage: path -> pixmap
         self._cache: dict[Path, QPixmap] = {}
@@ -238,6 +244,13 @@ class ImageCache(QObject):
         self._total_count = len(image_paths)
         self._is_loading = False
         self._is_cancelled = False
+
+        # Thread synchronization for memory management
+        self._memory_lock = threading.Lock()
+        # Track in-flight pyramid generation (estimated memory not yet accounted)
+        self._inflight_pyramid_count = 0
+        # Estimate average pyramid size in MB (conservative)
+        self._avg_pyramid_size_mb = 30.0
 
     def start_loading(self) -> None:
         """Start loading all images in parallel.
@@ -324,11 +337,18 @@ class ImageCache(QObject):
         if self._is_cancelled:
             return
 
+        pyramid_generated = False
         if success and pixmap is not None:
             self._cache[path] = pixmap
             if pyramid is not None:
                 self._pyramid_cache[path] = pyramid
                 self._pyramid_quality[path] = quality or "fast"
+                pyramid_generated = True
+
+        # Decrement in-flight counter if a pyramid was expected
+        if pyramid_generated or pyramid is not None:
+            with self._memory_lock:
+                self._inflight_pyramid_count = max(0, self._inflight_pyramid_count - 1)
 
         self._loaded_count += 1
 
@@ -395,6 +415,9 @@ class ImageCache(QObject):
     def _should_generate_pyramid(self) -> bool:
         """Check if we should generate a pyramid for the next image.
 
+        Thread-safe with mutex protection. Attempts smart replacement if memory
+        limit is reached, accounting for in-flight pyramid generation.
+
         Attempts smart replacement if memory limit is reached:
         1. Try to replace oldest fast pyramid with smooth version
         2. Try to drop oldest non-active pyramid
@@ -402,18 +425,25 @@ class ImageCache(QObject):
         Returns:
             True if within memory budget or replacement successful, False otherwise
         """
-        current_usage = self.get_memory_usage_mb()
+        with self._memory_lock:
+            current_usage = self.get_memory_usage_mb()
+            # Add estimated memory for in-flight pyramids
+            estimated_usage = current_usage + (self._inflight_pyramid_count * self._avg_pyramid_size_mb)
 
-        if current_usage < self.max_memory_mb:
-            return True
+            if estimated_usage < self.max_memory_mb:
+                # Reserve space for this pyramid
+                self._inflight_pyramid_count += 1
+                return True
 
-        # Memory limit reached - try smart replacement
-        replacement_candidate = self._find_replacement_candidate()
-        if replacement_candidate is not None:
-            self.drop_pyramid(replacement_candidate)
-            return True
+            # Memory limit reached - try smart replacement
+            replacement_candidate = self._find_replacement_candidate()
+            if replacement_candidate is not None:
+                self.drop_pyramid(replacement_candidate)
+                # Reserve space for this pyramid
+                self._inflight_pyramid_count += 1
+                return True
 
-        return False
+            return False
 
     def _find_replacement_candidate(self) -> Path | None:
         """Find the best pyramid to drop for replacement.

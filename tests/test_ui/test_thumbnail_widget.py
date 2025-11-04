@@ -41,7 +41,7 @@ def test_thumbnail_widget_unmarked_border(qapp, portrait_image, mock_strip):
     widget = ThumbnailWidget(pixmap, portrait_image, session, mock_strip)
 
     # Verify unmarked has gray 1px border
-    assert "border: 1px solid #757575" in widget.styleSheet()
+    assert "border: 3px solid #757575" in widget.styleSheet()
 
 
 def test_thumbnail_widget_keeper_border(qapp, portrait_image, mock_strip):
@@ -56,7 +56,7 @@ def test_thumbnail_widget_keeper_border(qapp, portrait_image, mock_strip):
     widget = ThumbnailWidget(pixmap, portrait_image, session, mock_strip)
 
     # Verify keeper has green 2px border
-    assert "border: 2px solid #4CAF50" in widget.styleSheet()
+    assert "border: 5px solid #4CAF50" in widget.styleSheet()
 
 
 def test_thumbnail_widget_delete_border(qapp, portrait_image, mock_strip):
@@ -71,7 +71,7 @@ def test_thumbnail_widget_delete_border(qapp, portrait_image, mock_strip):
     widget = ThumbnailWidget(pixmap, portrait_image, session, mock_strip)
 
     # Verify delete has red 2px border
-    assert "border: 2px solid #F44336" in widget.styleSheet()
+    assert "border: 5px solid #F44336" in widget.styleSheet()
 
 
 def test_thumbnail_widget_selected_border(qapp, portrait_image, mock_strip):
@@ -86,7 +86,7 @@ def test_thumbnail_widget_selected_border(qapp, portrait_image, mock_strip):
     widget = ThumbnailWidget(pixmap, portrait_image, session, mock_strip)
 
     # Verify selected has blue 3px border
-    assert "border: 3px solid #2196F3" in widget.styleSheet()
+    assert "border: 6px solid #2196F3" in widget.styleSheet()
 
 
 def test_thumbnail_widget_selected_overrides_keeper(qapp, portrait_image, mock_strip):
@@ -102,7 +102,7 @@ def test_thumbnail_widget_selected_overrides_keeper(qapp, portrait_image, mock_s
     widget = ThumbnailWidget(pixmap, portrait_image, session, mock_strip)
 
     # Verify selected border (blue) takes priority over keeper (green)
-    assert "border: 3px solid #2196F3" in widget.styleSheet()
+    assert "border: 6px solid #2196F3" in widget.styleSheet()
     assert "#4CAF50" not in widget.styleSheet()
 
 
@@ -119,7 +119,7 @@ def test_thumbnail_widget_selected_overrides_delete(qapp, portrait_image, mock_s
     widget = ThumbnailWidget(pixmap, portrait_image, session, mock_strip)
 
     # Verify selected border (blue) takes priority over delete (red)
-    assert "border: 3px solid #2196F3" in widget.styleSheet()
+    assert "border: 6px solid #2196F3" in widget.styleSheet()
     assert "#F44336" not in widget.styleSheet()
 
 
@@ -131,22 +131,22 @@ def test_thumbnail_widget_update_appearance_changes_border(qapp, portrait_image,
 
     # Start unmarked
     widget = ThumbnailWidget(pixmap, portrait_image, session, mock_strip)
-    assert "border: 1px solid #757575" in widget.styleSheet()
+    assert "border: 3px solid #757575" in widget.styleSheet()
 
     # Change to keeper
     session.set_status(portrait_image, PhotoStatus.KEEPER)
     widget.update_appearance()
-    assert "border: 2px solid #4CAF50" in widget.styleSheet()
+    assert "border: 5px solid #4CAF50" in widget.styleSheet()
 
     # Change to delete
     session.set_status(portrait_image, PhotoStatus.DELETE)
     widget.update_appearance()
-    assert "border: 2px solid #F44336" in widget.styleSheet()
+    assert "border: 5px solid #F44336" in widget.styleSheet()
 
     # Select it
     session.selected.append(portrait_image)
     widget.update_appearance()
-    assert "border: 3px solid #2196F3" in widget.styleSheet()
+    assert "border: 6px solid #2196F3" in widget.styleSheet()
 
 
 def test_thumbnail_widget_size_matches_pixmap(qapp, landscape_image, mock_strip):
@@ -178,5 +178,5 @@ def test_thumbnail_widget_with_different_images(qapp, portrait_image, landscape_
     widget1.update_appearance()
 
     # Verify each has correct border
-    assert "border: 2px solid #4CAF50" in widget1.styleSheet()
-    assert "border: 1px solid #757575" in widget2.styleSheet()
+    assert "border: 5px solid #4CAF50" in widget1.styleSheet()
+    assert "border: 3px solid #757575" in widget2.styleSheet()

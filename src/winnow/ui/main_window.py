@@ -65,6 +65,8 @@ class MainWindow(QMainWindow):
         self.thumbnail_strip.selection_changed.connect(self.viewing_area.set_images)
         # When photo status changes, update display (refreshes if filtering affected)
         self.viewing_area.photo_status_changed.connect(self.thumbnail_strip.on_photo_status_changed)
+        # Also update viewing area to remove deleted images from display
+        self.viewing_area.photo_status_changed.connect(self.viewing_area.on_photo_status_changed)
         # When displayed images change, update pyramid status display
         self.viewing_area.current_images_changed.connect(self._on_current_images_changed)
 

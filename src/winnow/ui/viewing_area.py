@@ -522,6 +522,11 @@ class ViewingArea(QWidget):
             # Connect zoom changes to update overlay label
             widget.zoom_changed.connect(lambda _: self.zoom_overlay.update_zoom_label())
 
+            # Connect removal signal (Ctrl+click removes from comparison)
+            widget.remove_from_comparison.connect(
+                lambda p=paths[0]: self.on_remove_from_comparison(p)
+            )
+
             self.layout().addWidget(widget, 0, 0)
             self.image_widgets.append(widget)
 
@@ -561,6 +566,11 @@ class ViewingArea(QWidget):
                 if i == 0:
                     widget.zoom_changed.connect(lambda _: self.zoom_overlay.update_zoom_label())
 
+                # Connect removal signal (Ctrl+click removes from comparison)
+                widget.remove_from_comparison.connect(
+                    lambda p=path: self.on_remove_from_comparison(p)
+                )
+
                 # Add to layout at calculated position
                 self.layout().addWidget(widget, row, col)
                 self.image_widgets.append(widget)
@@ -581,6 +591,108 @@ class ViewingArea(QWidget):
 
         # Emit signal with current images
         self.current_images_changed.emit(paths)
+
+    def on_photo_status_changed(self, path: Path) -> None:
+        """Handle photo status changes to remove deleted images from view.
+
+        When a photo is marked for deletion while being displayed:
+        - In comparison mode: Remove from display
+        - In single-image mode: Auto-advance to next unmarked/keeper image
+
+        Args:
+            path: Path to the photo whose status changed.
+        """
+        from winnow.core.session import PhotoStatus
+
+        # Check if this photo is currently displayed
+        if path not in [w.path for w in self.image_widgets]:
+            return
+
+        # Check if it was marked for deletion
+        if self.session.get_status(path) != PhotoStatus.DELETE:
+            return
+
+        # Get current paths
+        current_paths = [w.path for w in self.image_widgets]
+
+        # Special case: Single image marked for deletion
+        if len(current_paths) == 1:
+            # Find next image to display (skip deletes)
+            next_image = self._find_next_undeleted_image(path)
+            if next_image is not None:
+                # Auto-advance to next image
+                self.set_images([next_image])
+                # Update session selection
+                self.session.selected = [next_image]
+            else:
+                # No more images available - show empty state
+                self.set_images([])
+                self.session.selected = []
+        else:
+            # Multiple images: just remove the deleted one
+            remaining_paths = [p for p in current_paths if p != path]
+            self.set_images(remaining_paths)
+
+    def on_remove_from_comparison(self, path: Path) -> None:
+        """Handle Ctrl+click removal of image from comparison view.
+
+        Removes the image from the current display and updates the session selection
+        without changing its keeper/delete status.
+
+        Args:
+            path: Path to the image to remove from comparison.
+        """
+        # Check if this photo is currently displayed
+        if path not in [w.path for w in self.image_widgets]:
+            return
+
+        # Get current paths and remove this one
+        current_paths = [w.path for w in self.image_widgets]
+        remaining_paths = [p for p in current_paths if p != path]
+
+        # Update display with remaining images
+        self.set_images(remaining_paths)
+
+        # Update session selection to remove this image
+        if path in self.session.selected:
+            self.session.selected.remove(path)
+
+    def _find_next_undeleted_image(self, current_path: Path) -> Path | None:
+        """Find the next image that isn't marked for deletion.
+
+        Searches forward from the current image, wrapping to beginning if needed.
+
+        Args:
+            current_path: Path to the current image.
+
+        Returns:
+            Path to the next non-deleted image, or None if all images are deleted.
+        """
+        from winnow.core.session import PhotoStatus
+
+        # Get all images in session
+        all_images = self.session.images
+        if not all_images:
+            return None
+
+        # Find current index
+        try:
+            current_index = all_images.index(current_path)
+        except ValueError:
+            # Current image not in list, start from beginning
+            current_index = -1
+
+        # Search forward from current position
+        for offset in range(1, len(all_images) + 1):
+            next_index = (current_index + offset) % len(all_images)
+            next_path = all_images[next_index]
+
+            # Skip deleted images
+            if self.session.get_status(next_path) != PhotoStatus.DELETE:
+                return next_path
+
+        # All images are deleted
+        return None
 
     def resizeEvent(self, event) -> None:  # noqa: N802, ANN001
         """Handle widget resize, updating overlay position.
