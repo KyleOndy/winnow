@@ -2,7 +2,7 @@
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QMouseEvent
+from PySide6.QtGui import QMouseEvent, QPointingDevice
 from PySide6.QtWidgets import QPushButton, QScrollArea, QSlider
 
 from winnow.ui.main_window import MainWindow
@@ -335,9 +335,11 @@ def test_thumbnail_click_single_selection(qapp, portrait_image, landscape_image)
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -363,9 +365,11 @@ def test_thumbnail_click_replaces_selection(qapp, portrait_image, landscape_imag
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -375,9 +379,11 @@ def test_thumbnail_click_replaces_selection(qapp, portrait_image, landscape_imag
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             second_widget.rect().center(),
+            second_widget.mapToGlobal(second_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -406,9 +412,11 @@ def test_thumbnail_ctrl_click_multi_select(qapp, portrait_image, landscape_image
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -418,9 +426,11 @@ def test_thumbnail_ctrl_click_multi_select(qapp, portrait_image, landscape_image
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             second_widget.rect().center(),
+            second_widget.mapToGlobal(second_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ControlModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -448,9 +458,11 @@ def test_thumbnail_ctrl_click_toggle_deselect(qapp, portrait_image, landscape_im
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -460,9 +472,11 @@ def test_thumbnail_ctrl_click_toggle_deselect(qapp, portrait_image, landscape_im
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             second_widget.rect().center(),
+            second_widget.mapToGlobal(second_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ControlModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -473,9 +487,11 @@ def test_thumbnail_ctrl_click_toggle_deselect(qapp, portrait_image, landscape_im
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             second_widget.rect().center(),
+            second_widget.mapToGlobal(second_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ControlModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -501,9 +517,11 @@ def test_thumbnail_shift_click_range_selection(qapp, portrait_image, landscape_i
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -513,9 +531,11 @@ def test_thumbnail_shift_click_range_selection(qapp, portrait_image, landscape_i
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             third_widget.rect().center(),
+            third_widget.mapToGlobal(third_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ShiftModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -545,9 +565,11 @@ def test_thumbnail_shift_click_backwards_range(qapp, portrait_image, landscape_i
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             third_widget.rect().center(),
+            third_widget.mapToGlobal(third_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -557,9 +579,11 @@ def test_thumbnail_shift_click_backwards_range(qapp, portrait_image, landscape_i
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ShiftModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -586,9 +610,11 @@ def test_thumbnail_shift_click_replaces_selection(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -598,9 +624,11 @@ def test_thumbnail_shift_click_replaces_selection(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             third_widget.rect().center(),
+            third_widget.mapToGlobal(third_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ShiftModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -612,9 +640,11 @@ def test_thumbnail_shift_click_replaces_selection(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             second_widget.rect().center(),
+            second_widget.mapToGlobal(second_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -641,9 +671,11 @@ def test_thumbnail_shift_click_without_previous_click(qapp, portrait_image, land
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             second_widget.rect().center(),
+            second_widget.mapToGlobal(second_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ShiftModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -668,9 +700,11 @@ def test_thumbnail_ctrl_shift_click_adds_range_to_selection(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -684,9 +718,11 @@ def test_thumbnail_ctrl_shift_click_adds_range_to_selection(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             third_widget.rect().center(),
+            third_widget.mapToGlobal(third_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -713,9 +749,11 @@ def test_thumbnail_ctrl_shift_click_preserves_previous_selection(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -724,9 +762,11 @@ def test_thumbnail_ctrl_shift_click_preserves_previous_selection(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             second_widget.rect().center(),
+            second_widget.mapToGlobal(second_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ControlModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -735,9 +775,11 @@ def test_thumbnail_ctrl_shift_click_preserves_previous_selection(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             third_widget.rect().center(),
+            third_widget.mapToGlobal(third_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ControlModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -749,9 +791,11 @@ def test_thumbnail_ctrl_shift_click_preserves_previous_selection(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             second_widget.rect().center(),
+            second_widget.mapToGlobal(second_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -779,9 +823,11 @@ def test_thumbnail_shift_vs_ctrl_shift_difference(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -791,9 +837,11 @@ def test_thumbnail_shift_vs_ctrl_shift_difference(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             third_widget.rect().center(),
+            third_widget.mapToGlobal(third_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ControlModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -808,9 +856,11 @@ def test_thumbnail_shift_vs_ctrl_shift_difference(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             second_widget.rect().center(),
+            second_widget.mapToGlobal(second_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ShiftModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -826,9 +876,11 @@ def test_thumbnail_shift_vs_ctrl_shift_difference(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -837,9 +889,11 @@ def test_thumbnail_shift_vs_ctrl_shift_difference(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             third_widget.rect().center(),
+            third_widget.mapToGlobal(third_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ControlModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -850,9 +904,11 @@ def test_thumbnail_shift_vs_ctrl_shift_difference(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             second_widget.rect().center(),
+            second_widget.mapToGlobal(second_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -879,9 +935,11 @@ def test_thumbnail_selection_changed_signal(qapp, qtbot, portrait_image, landsca
             QMouseEvent(
                 QMouseEvent.Type.MouseButtonPress,
                 first_widget.rect().center(),
+                first_widget.mapToGlobal(first_widget.rect().center()),
                 Qt.MouseButton.LeftButton,
                 Qt.MouseButton.LeftButton,
                 Qt.KeyboardModifier.NoModifier,
+                device=QPointingDevice.primaryPointingDevice(),
             )
         )
 
@@ -909,9 +967,11 @@ def test_thumbnail_selection_updates_all_borders(qapp, portrait_image, landscape
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -924,9 +984,11 @@ def test_thumbnail_selection_updates_all_borders(qapp, portrait_image, landscape
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             second_widget.rect().center(),
+            second_widget.mapToGlobal(second_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -955,9 +1017,11 @@ def test_thumbnail_selection_hides_empty_label(qapp, portrait_image, landscape_i
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -980,9 +1044,11 @@ def test_thumbnail_deselection_shows_empty_label(qapp, portrait_image, landscape
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -994,9 +1060,11 @@ def test_thumbnail_deselection_shows_empty_label(qapp, portrait_image, landscape
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ControlModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -1022,9 +1090,11 @@ def test_single_thumbnail_selection_creates_image_widget(qapp, portrait_image, l
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -1052,9 +1122,11 @@ def test_image_widget_displays_correct_image(qapp, portrait_image, landscape_ima
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -1079,9 +1151,11 @@ def test_status_overlay_keeper_button_updates_session(qapp, portrait_image, land
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -1118,9 +1192,11 @@ def test_status_overlay_delete_button_updates_session(qapp, portrait_image, land
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -1157,9 +1233,11 @@ def test_status_overlay_clear_button_updates_session(qapp, portrait_image, lands
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -1202,9 +1280,11 @@ def test_switching_between_images_updates_widget(qapp, portrait_image, landscape
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -1219,9 +1299,11 @@ def test_switching_between_images_updates_widget(qapp, portrait_image, landscape
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             second_widget.rect().center(),
+            second_widget.mapToGlobal(second_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -1268,9 +1350,11 @@ def test_status_change_via_overlay_updates_thumbnail_border_keeper(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -1294,9 +1378,11 @@ def test_status_change_via_overlay_updates_thumbnail_border_keeper(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.ControlModifier,  # Ctrl+click to deselect
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
@@ -1329,9 +1415,11 @@ def test_status_change_via_overlay_updates_thumbnail_border_delete(
         QMouseEvent(
             QMouseEvent.Type.MouseButtonPress,
             first_widget.rect().center(),
+            first_widget.mapToGlobal(first_widget.rect().center()),
             Qt.MouseButton.LeftButton,
             Qt.MouseButton.LeftButton,
             Qt.KeyboardModifier.NoModifier,
+            device=QPointingDevice.primaryPointingDevice(),
         )
     )
 
