@@ -3,8 +3,9 @@
 ## Write thumbnail zoom tests
 
 Create tests for slider changing thumbnail size, regeneration completing under
-2s for 200 thumbnails, thumbnails maintaining aspect ratio at different sizes,
-and edge cases at min/max zoom values. Validates Phase 7 completion.
+1s for 200 thumbnails (improved from 2s target), thumbnails maintaining aspect
+ratio at different sizes, and edge cases at min/max zoom values. Validates
+Phase 7 completion.
 
 ## Verify visual polish
 
