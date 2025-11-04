@@ -1,11 +1,5 @@
 # Tasks
 
-## Validate performance targets
-
-Measure and verify: initial load time < 500ms, selection change < 100ms,
-zoom/pan frame rate at 60fps, and smooth handling of 300 photos. Profile any
-bottlenecks found.
-
 ## Test edge cases
 
 Write and run tests for edge cases: empty directory, directory with 1 photo,

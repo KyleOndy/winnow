@@ -8,11 +8,15 @@ This module verifies the visual consistency of the UI including:
 """
 
 from pathlib import Path
+import sys
 
 import pytest
 from PySide6.QtCore import QSize, Qt
 
-from tests.fixtures.aspect_ratio_images import generate_test_images
+# Add tests directory to path for fixtures import
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from fixtures.aspect_ratio_images import generate_test_images
+
 from winnow.core.session import PhotoStatus
 from winnow.ui.main_window import MainWindow
 from winnow.ui.thumbnail_strip import ThumbnailStrip, ThumbnailWidget
