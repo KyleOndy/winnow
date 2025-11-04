@@ -18,12 +18,16 @@ Already implemented: Shift+drag enables individual panning mode, storing offsets
 in individual_pan_offset relative to synchronized pan_offset. Both offsets are
 preserved when comparison set changes (commit 1377b34).
 
-## Write filtering and deletion tests
+## [COMPLETED] Write filtering and deletion tests
 
 Create tests for filter buttons hiding/showing thumbnails correctly, marked
 photos hiding when filter toggled, close event showing confirmation when
 deletes marked, and actual file deletion on confirmation. Validates Phase 5
 completion.
+
+Already implemented: Filtering tests exist in test_main_window.py (8 tests).
+Deletion tests added in commit 9a4d067 via test_main_window_close.py (12 tests).
+All required test coverage is complete.
 
 ## Implement thumbnail zoom slider
 
