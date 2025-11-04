@@ -27,15 +27,17 @@ class MainWindow(QMainWindow):
     - Window lifecycle events (close handling)
     """
 
-    def __init__(self, directory: Path) -> None:
+    def __init__(self, directory: Path, max_memory_mb: float = 4096.0) -> None:
         """Initialize the MainWindow with a photo directory.
 
         Scans the directory for JPEG files and initializes a new session.
 
         Args:
             directory: Path to the directory containing JPEG photos to cull.
+            max_memory_mb: Maximum memory (MB) for image pyramid cache.
         """
         super().__init__()
+        self.max_memory_mb = max_memory_mb
 
         # Scan directory and initialize session
         images = scan_directory(directory)
@@ -103,7 +105,9 @@ class MainWindow(QMainWindow):
             return
 
         # Create image cache
-        self.session.image_cache = ImageCache(self.session.images, max_threads=6, parent=self)
+        self.session.image_cache = ImageCache(
+            self.session.images, max_threads=6, max_memory_mb=self.max_memory_mb, parent=self
+        )
 
         # Connect progress signals to update status bar
         self.session.image_cache.progress.connect(self._on_cache_progress)

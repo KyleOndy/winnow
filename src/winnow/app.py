@@ -38,6 +38,12 @@ def main() -> int:
         action="version",
         version="%(prog)s 0.1.0",
     )
+    parser.add_argument(
+        "--max-memory",
+        type=float,
+        default=4096.0,
+        help="Maximum memory (MB) for image pyramid cache (default: 4096 MB)",
+    )
 
     args = parser.parse_args()
 
@@ -56,7 +62,7 @@ def main() -> int:
     app = QApplication(sys.argv)
 
     # Create and show main window
-    window = MainWindow(directory)
+    window = MainWindow(directory, max_memory_mb=args.max_memory)
     window.show()
 
     # Run event loop

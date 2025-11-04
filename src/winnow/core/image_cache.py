@@ -31,11 +31,19 @@ class ImageLoadTask(QRunnable):
         """Load the image, generate zoom pyramid, and notify the cache."""
         try:
             pixmap = self._load_image()
-            pyramid = self._generate_zoom_pyramid(pixmap)
-            self.cache._on_image_loaded(self.path, pixmap, pyramid, success=True)
+
+            # Check if we should generate pyramid (memory limit check)
+            pyramid = None
+            quality = None
+            if self.cache._should_generate_pyramid():
+                # Use fast transformation for initial load (speed priority)
+                pyramid = self._generate_zoom_pyramid(pixmap, use_smooth=False)
+                quality = "fast"
+
+            self.cache._on_image_loaded(self.path, pixmap, pyramid, quality, success=True)
         except Exception as e:
             print(f"Failed to load {self.path}: {e}")
-            self.cache._on_image_loaded(self.path, None, None, success=False)
+            self.cache._on_image_loaded(self.path, None, None, None, success=False)
 
     def _load_image(self) -> QPixmap:
         """Load full-resolution image with EXIF orientation applied.
@@ -75,11 +83,15 @@ class ImageLoadTask(QRunnable):
 
         return QPixmap.fromImage(qimage)
 
-    def _generate_zoom_pyramid(self, original_pixmap: QPixmap) -> dict[float, QPixmap]:
+    def _generate_zoom_pyramid(
+        self, original_pixmap: QPixmap, use_smooth: bool = False
+    ) -> dict[float, QPixmap]:
         """Generate pre-scaled images at standard zoom levels.
 
         Args:
             original_pixmap: The full-resolution image to scale
+            use_smooth: If True, use SmoothTransformation (high quality but slow).
+                       If False, use FastTransformation (lower quality but fast).
 
         Returns:
             Dictionary mapping zoom levels to pre-scaled QPixmaps
@@ -87,18 +99,72 @@ class ImageLoadTask(QRunnable):
         from PySide6.QtCore import Qt
 
         pyramid = {}
-        zoom_levels = [0.25, 0.33, 0.5, 0.67, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0]
+        # Only generate up to 1.0x zoom (90% memory savings vs full pyramid)
+        zoom_levels = [0.25, 0.33, 0.5, 0.67, 0.75, 1.0]
+
+        transform_mode = (
+            Qt.TransformationMode.SmoothTransformation
+            if use_smooth
+            else Qt.TransformationMode.FastTransformation
+        )
 
         for zoom_level in zoom_levels:
             new_size = original_pixmap.size() * zoom_level
             scaled = original_pixmap.scaled(
                 new_size,
                 Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
+                transform_mode,
             )
             pyramid[zoom_level] = scaled
 
         return pyramid
+
+
+class PyramidUpgradeTask(QRunnable):
+    """Background task for upgrading a pyramid from fast to smooth quality."""
+
+    def __init__(self, path: Path, original_pixmap: QPixmap, cache: "ImageCache") -> None:
+        """Initialize the pyramid upgrade task.
+
+        Args:
+            path: Path to the image
+            original_pixmap: Full-resolution pixmap to scale
+            cache: ImageCache instance to update
+        """
+        super().__init__()
+        self.path = path
+        self.original_pixmap = original_pixmap
+        self.cache = cache
+        self.setAutoDelete(True)
+
+    def run(self) -> None:
+        """Generate smooth-quality pyramid and replace fast pyramid."""
+        try:
+            # Only upgrade if image still has a pyramid (not dropped)
+            if self.path not in self.cache._pyramid_cache:
+                return
+
+            # Generate high-quality pyramid
+            from PySide6.QtCore import Qt
+
+            smooth_pyramid = {}
+            zoom_levels = [0.25, 0.33, 0.5, 0.67, 0.75, 1.0]
+
+            for zoom_level in zoom_levels:
+                new_size = self.original_pixmap.size() * zoom_level
+                scaled = self.original_pixmap.scaled(
+                    new_size,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+                smooth_pyramid[zoom_level] = scaled
+
+            # Replace fast pyramid with smooth pyramid
+            self.cache._pyramid_cache[self.path] = smooth_pyramid
+            self.cache._pyramid_quality[self.path] = "smooth"
+
+        except Exception as e:
+            print(f"Failed to upgrade pyramid for {self.path}: {e}")
 
 
 class ImageCache(QObject):
@@ -115,18 +181,24 @@ class ImageCache(QObject):
     loading_complete = Signal()
 
     def __init__(
-        self, image_paths: list[Path], max_threads: int = 6, parent: QObject | None = None
+        self,
+        image_paths: list[Path],
+        max_threads: int = 6,
+        max_memory_mb: float = 4096.0,
+        parent: QObject | None = None,
     ) -> None:
         """Initialize the image cache.
 
         Args:
             image_paths: List of image file paths to cache
             max_threads: Maximum number of parallel loading threads
+            max_memory_mb: Maximum memory budget in MB for pyramid cache
             parent: Optional parent QObject
         """
         super().__init__(parent)
         self.image_paths = image_paths
         self.max_threads = max_threads
+        self.max_memory_mb = max_memory_mb
         self.thread_pool = QThreadPool.globalInstance()
         self.thread_pool.setMaxThreadCount(max_threads)
 
@@ -134,8 +206,14 @@ class ImageCache(QObject):
         self._cache: dict[Path, QPixmap] = {}
 
         # Pyramid cache: path -> {zoom_level -> pixmap}
-        # Pre-generated zoom levels: 0.25, 0.33, 0.5, 0.67, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0
+        # Pre-generated zoom levels up to 1.0x: 0.25, 0.33, 0.5, 0.67, 0.75, 1.0
         self._pyramid_cache: dict[Path, dict[float, QPixmap]] = {}
+
+        # Track pyramid quality: path -> 'fast' or 'smooth'
+        self._pyramid_quality: dict[Path, str] = {}
+
+        # Track actively viewed images (set by ViewingArea)
+        self._active_images: set[Path] = set()
 
         # Loading state
         self._loaded_count = 0
@@ -213,6 +291,7 @@ class ImageCache(QObject):
         path: Path,
         pixmap: QPixmap | None,
         pyramid: dict[float, QPixmap] | None,
+        quality: str | None,
         success: bool,
     ) -> None:
         """Callback when an image load task completes.
@@ -221,6 +300,7 @@ class ImageCache(QObject):
             path: Path to the loaded image
             pixmap: Loaded QPixmap, or None if loading failed
             pyramid: Pre-generated zoom pyramid, or None if loading failed
+            quality: Pyramid quality ('fast' or 'smooth'), or None if no pyramid
             success: Whether the load was successful
         """
         if self._is_cancelled:
@@ -230,6 +310,7 @@ class ImageCache(QObject):
             self._cache[path] = pixmap
             if pyramid is not None:
                 self._pyramid_cache[path] = pyramid
+                self._pyramid_quality[path] = quality or "fast"
 
         self._loaded_count += 1
 
@@ -240,6 +321,8 @@ class ImageCache(QObject):
         if self._loaded_count >= self._total_count:
             self._is_loading = False
             self.loading_complete.emit()
+            # Start background pyramid quality upgrades
+            self._start_pyramid_upgrades()
 
     def get_pyramid(self, path: Path) -> dict[float, QPixmap] | None:
         """Get pre-generated zoom pyramid for an image.
@@ -256,6 +339,7 @@ class ImageCache(QObject):
         """Clear all cached images and pyramids from memory."""
         self._cache.clear()
         self._pyramid_cache.clear()
+        self._pyramid_quality.clear()
         self._loaded_count = 0
         self._is_loading = False
 
@@ -279,3 +363,57 @@ class ImageCache(QObject):
                 total_bytes += pixmap.width() * pixmap.height() * 4
 
         return total_bytes / (1024 * 1024)
+
+    def _should_generate_pyramid(self) -> bool:
+        """Check if we should generate a pyramid for the next image.
+
+        Returns:
+            True if within memory budget, False otherwise
+        """
+        current_usage = self.get_memory_usage_mb()
+        return current_usage < self.max_memory_mb
+
+    def set_active_images(self, paths: set[Path]) -> None:
+        """Update the set of actively viewed images.
+
+        Called by ViewingArea when the displayed images change.
+
+        Args:
+            paths: Set of paths to images currently being displayed
+        """
+        self._active_images = paths.copy()
+
+    def drop_pyramid(self, path: Path) -> None:
+        """Drop pyramid for a specific image to free memory.
+
+        Keeps the full-resolution image but drops pre-scaled pyramid.
+        Pyramid can be regenerated on-demand if needed later.
+
+        Args:
+            path: Path to the image whose pyramid should be dropped
+        """
+        if path in self._pyramid_cache:
+            self._pyramid_cache.pop(path)
+            self._pyramid_quality.pop(path, None)
+
+    def _start_pyramid_upgrades(self) -> None:
+        """Start background tasks to upgrade pyramids from fast to smooth quality.
+
+        Priority order:
+        1. Currently active (visible) images
+        2. Recently viewed images
+        3. Other images with pyramids
+        """
+        # Prioritize active images first
+        active_paths = list(self._active_images)
+        other_paths = [p for p in self._pyramid_cache if p not in self._active_images]
+
+        # Queue upgrades in priority order
+        for path in active_paths + other_paths:
+            # Only upgrade if still fast quality
+            if self._pyramid_quality.get(path) == "fast":
+                pixmap = self._cache.get(path)
+                if pixmap is not None:
+                    task = PyramidUpgradeTask(path, pixmap, self)
+                    # Use lower priority for background tasks
+                    self.thread_pool.start(task, priority=-1)

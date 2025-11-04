@@ -489,6 +489,10 @@ class ViewingArea(QWidget):
         # Clear any existing widgets
         self.clear_widgets()
 
+        # Notify cache about active images (for memory management)
+        if hasattr(self.session, "image_cache") and self.session.image_cache is not None:
+            self.session.image_cache.set_active_images(set(paths))
+
         if len(paths) == 0:
             # Show empty state - add back to layout if not present
             if self.layout().indexOf(self.empty_label) < 0:

@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QPixmap
 
 from winnow.core.image_cache import ImageCache
@@ -57,6 +58,9 @@ class Session:
     # Full-resolution image cache
     image_cache: ImageCache | None = None
 
+    # Pyramid drop timers: path -> QTimer (for delayed dropping after status change)
+    _pyramid_drop_timers: dict[Path, QTimer] = field(default_factory=dict)
+
     def get_status(self, path: Path) -> PhotoStatus:
         """Get the status of a photo.
 
@@ -91,6 +95,10 @@ class Session:
             self.keepers.add(path)
         elif status == PhotoStatus.DELETE:
             self.deletes.add(path)
+
+        # Schedule pyramid dropping for keepers and deletes (after delay)
+        if status in (PhotoStatus.KEEPER, PhotoStatus.DELETE):
+            self._schedule_pyramid_drop(path)
 
     def filtered_images(self) -> list[Path]:
         """Return images matching current filter settings.
@@ -135,6 +143,51 @@ class Session:
         if self.image_cache is None:
             return None
         return self.image_cache.get(path)
+
+    def _schedule_pyramid_drop(self, path: Path) -> None:
+        """Schedule delayed pyramid drop for a keeper or delete.
+
+        Drops the pyramid after 10 seconds if the image is no longer being viewed.
+        This frees memory while allowing users to quickly review marked images.
+
+        Args:
+            path: Path to the image whose pyramid should be dropped.
+        """
+        if self.image_cache is None:
+            return
+
+        # Cancel any existing timer for this path
+        if path in self._pyramid_drop_timers:
+            self._pyramid_drop_timers[path].stop()
+            del self._pyramid_drop_timers[path]
+
+        # Create new timer to drop pyramid after delay
+        timer = QTimer()
+        timer.setSingleShot(True)
+        timer.timeout.connect(lambda: self._drop_pyramid_if_inactive(path))
+        timer.start(10000)  # 10 second delay
+
+        self._pyramid_drop_timers[path] = timer
+
+    def _drop_pyramid_if_inactive(self, path: Path) -> None:
+        """Drop pyramid for a path if it's not currently being viewed.
+
+        Args:
+            path: Path to the image whose pyramid should be dropped.
+        """
+        if self.image_cache is None:
+            return
+
+        # Don't drop if image is currently being viewed
+        if path in self.image_cache._active_images:
+            return
+
+        # Drop the pyramid to free memory
+        self.image_cache.drop_pyramid(path)
+
+        # Clean up timer reference
+        if path in self._pyramid_drop_timers:
+            del self._pyramid_drop_timers[path]
 
     def get_zoom_pyramid(self, path: Path) -> dict[float, QPixmap] | None:
         """Get pre-generated zoom pyramid from cache.
