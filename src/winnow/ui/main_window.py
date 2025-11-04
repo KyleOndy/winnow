@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QTimer, Slot
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QLabel, QMainWindow, QStatusBar, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QMainWindow, QMessageBox, QStatusBar, QVBoxLayout, QWidget
 
 from winnow.core.image_cache import ImageCache
 from winnow.core.scanner import scan_directory
@@ -275,15 +275,56 @@ class MainWindow(QMainWindow):
         self.pyramid_status_label.setText(status_text)
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
-        """Handle window close event.
+        """Handle window close event with deletion confirmation.
 
-        This is a stub that will be extended in future tasks to:
-        - Check for photos marked for deletion
-        - Show confirmation dialog if deletes exist
-        - Perform actual file deletion on confirmation
+        If photos are marked for deletion, shows a confirmation dialog.
+        On confirmation, attempts to delete the files and reports any failures.
+        The window always closes regardless of deletion success.
 
         Args:
             event: The close event to accept or ignore.
         """
-        # Accept the close event (stub implementation)
+        delete_count = self.session.count_deletes()
+
+        if delete_count > 0:
+            # Show confirmation dialog
+            reply = QMessageBox.question(
+                self,
+                "Confirm Deletion",
+                f"Delete {delete_count} marked file{'s' if delete_count != 1 else ''}? "
+                "This cannot be undone.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,  # Default to No for safety
+            )
+
+            if reply == QMessageBox.StandardButton.Yes:
+                # Clean up Qt resources before deleting files to avoid QPixmap errors
+                # Stop any pending pyramid drop timers
+                for timer in self.session._pyramid_drop_timers.values():
+                    timer.stop()
+                self.session._pyramid_drop_timers.clear()
+
+                # Stop image cache loading and wait for background threads
+                if self.session.image_cache is not None:
+                    # Clear active images tracking to prevent pyramid operations
+                    self.session.image_cache._active_images.clear()
+
+                    # Wait for all background image loading threads to complete
+                    # This prevents QPixmap creation errors during shutdown
+                    from PySide6.QtCore import QThreadPool
+
+                    thread_pool = QThreadPool.globalInstance()
+                    thread_pool.waitForDone()
+
+                # Attempt deletion
+                failed = self.session.delete_marked_files()
+
+                # Report failures if any
+                if failed:
+                    import sys
+
+                    for path in failed:
+                        print(f"Failed to delete: {path}", file=sys.stderr)
+
+        # Always accept close event
         event.accept()

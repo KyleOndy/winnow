@@ -18,13 +18,6 @@ Already implemented: Shift+drag enables individual panning mode, storing offsets
 in individual_pan_offset relative to synchronized pan_offset. Both offsets are
 preserved when comparison set changes (commit 1377b34).
 
-## Implement deletion confirmation flow
-
-Add closeEvent() handler to MainWindow that checks session.count_deletes(),
-shows QMessageBox confirmation if > 0, calls delete_marked_files() on
-confirmation, and handles errors gracefully (print failures, continue with
-rest).
-
 ## Write filtering and deletion tests
 
 Create tests for filter buttons hiding/showing thumbnails correctly, marked

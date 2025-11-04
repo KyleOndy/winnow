@@ -131,6 +131,24 @@ class Session:
         """
         return len(self.deletes)
 
+    def delete_marked_files(self) -> list[Path]:
+        """Delete all files marked for deletion.
+
+        Attempts to delete each file in the deletes set. If a file cannot
+        be deleted (permission error, file not found, etc.), it is skipped
+        and added to the failed list. The session state is not modified.
+
+        Returns:
+            List of paths that failed to delete (empty if all succeeded).
+        """
+        failed = []
+        for path in self.deletes:
+            try:
+                path.unlink()
+            except OSError:
+                failed.append(path)
+        return failed
+
     def get_full_image(self, path: Path) -> QPixmap | None:
         """Get full-resolution image from cache.
 
