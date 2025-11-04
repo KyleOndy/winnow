@@ -15,6 +15,7 @@ rest).
 ### Existing Code Structure
 
 **MainWindow** (`src/winnow/ui/main_window.py`):
+
 - closeEvent() stub exists at line 277-289 with explicit TODOs for this task
 - Already imports QCloseEvent from PySide6.QtGui (line 10)
 - Has access to self.session
@@ -22,18 +23,21 @@ rest).
 - QMessageBox used elsewhere in codebase based on grep results
 
 **Session** (`src/winnow/core/session.py`):
+
 - count_deletes() method exists at line 126-132, returns len(self.deletes)
 - delete_marked_files() method does NOT exist - must implement
 - self.deletes is a set[Path] tracking photos marked for deletion
 - PhotoStatus.DELETE enum value already defined
 
 **Current State**:
+
 - No actual file deletion happens anywhere in codebase yet
 - No Path.unlink() calls found in any existing code
 - Photos can be marked for deletion but files remain on disk
 - This task adds the actual file deletion functionality
 
 **Test Patterns** (`tests/test_ui/test_main_window.py`):
+
 - Tests use pytest framework with qtbot and qapp fixtures
 - Tests use tmp_path fixture for creating temporary test directories
 - Tests create actual files with Path.touch()
@@ -45,16 +49,19 @@ rest).
 ### Modify
 
 **`src/winnow/core/session.py:132`** - Add delete_marked_files() method
+
 - Insert new method after count_deletes() (line 132)
 - Implements actual file deletion with error handling
 - Returns list of paths that failed to delete
 
 **`src/winnow/ui/main_window.py:11`** - Add QMessageBox import
+
 - Update existing import from PySide6.QtWidgets
 - Change: `from PySide6.QtWidgets import QLabel, QMainWindow, QStatusBar, QVBoxLayout, QWidget`
 - To: `from PySide6.QtWidgets import QLabel, QMainWindow, QMessageBox, QStatusBar, QVBoxLayout, QWidget`
 
 **`src/winnow/ui/main_window.py:277-289`** - Replace closeEvent() stub
+
 - Replace stub implementation with full deletion confirmation logic
 - Check count, show dialog, call delete method, handle errors
 - Always accept event to allow window to close
@@ -62,6 +69,7 @@ rest).
 ### Create
 
 **`tests/test_ui/test_main_window_close.py`** - New test file
+
 - Tests for closeEvent behavior with/without deletes
 - Tests for delete_marked_files() method
 - Tests for error handling and partial failures
@@ -93,6 +101,7 @@ def delete_marked_files(self) -> list[Path]:
 ```
 
 Key decisions:
+
 - Use OSError as base exception (catches PermissionError, FileNotFoundError, etc.)
 - Don't modify self.deletes - keep session state as-is
 - Return failed paths for caller to handle
@@ -149,6 +158,7 @@ def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
 ```
 
 Key decisions:
+
 - Use QMessageBox.question() for Yes/No dialog
 - Default to "No" button for safety (prevents accidental deletion)
 - Plural handling: "1 file" vs "2 files"
@@ -160,6 +170,7 @@ Key decisions:
 Create `tests/test_ui/test_main_window_close.py`:
 
 Tests to write:
+
 1. `test_close_event_no_deletes_no_dialog()` - Closes without dialog when no deletes
 2. `test_close_event_with_deletes_shows_dialog()` - Dialog appears when deletes exist
 3. `test_close_event_cancel_still_closes()` - Window closes even if user cancels
@@ -173,12 +184,14 @@ Tests to write:
 ### Automated Tests
 
 **Unit tests for Session.delete_marked_files()**:
+
 - Test successful deletion of all marked files
 - Test handling of readonly/permission-denied files
 - Test handling of already-deleted files (FileNotFoundError)
 - Test returning correct list of failed paths
 
 **Integration tests for MainWindow.closeEvent()**:
+
 - Test dialog appears only when count_deletes() > 0
 - Test dialog has correct message and button setup
 - Test clicking "No" closes window without deleting files
@@ -221,6 +234,7 @@ python -m winnow tests/fixtures/test_images/
 ## Dependencies
 
 **Uses:**
+
 - Session.count_deletes() - existing method at session.py:126
 - Session.deletes - existing set attribute
 - PySide6.QtWidgets.QMessageBox - for confirmation dialog
@@ -228,6 +242,7 @@ python -m winnow tests/fixtures/test_images/
 - Path.unlink() - standard library pathlib method
 
 **Affects:**
+
 - Application shutdown behavior when photos marked for deletion
 - Files on disk (actual deletion now occurs)
 - User workflow - adds safety confirmation before destructive action
@@ -235,21 +250,25 @@ python -m winnow tests/fixtures/test_images/
 ## Risks and Considerations
 
 **Critical UX concern:**
+
 - File deletion is irreversible
 - Confirmation dialog must be clear and default to safe option (No)
 - Error messages should be informative
 
 **Error handling:**
+
 - Permission errors must not crash the application
 - Failed deletions should be reported but not block window close
 - Edge case: file deleted between marking and closeEvent (handle FileNotFoundError)
 
 **Testing:**
+
 - Must test actual file deletion (not just mocking)
 - Must test permission errors (create readonly files in tests)
 - Must verify window always closes (even on errors)
 
 **Performance:**
+
 - Deletion is synchronous (blocks close momentarily)
 - Acceptable for MVP - typically small number of files
 - Future enhancement: async deletion with progress indicator

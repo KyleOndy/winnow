@@ -1,34 +1,5 @@
 # Tasks
 
-## [COMPLETED] Support synced zoom/pan when adding photos to comparison
-
-When selection changes during comparison mode (e.g., 4 photos → 5 photos), new
-ImageWidgets should inherit current zoom_level and pan_offset from existing
-widgets. Check ViewingArea.set_images() and ensure new widgets sync to current
-state before display.
-
-## [COMPLETED] Implement per-image pan offsets in comparison mode
-
-Add "offset mode" toggled by modifier key (Alt or Cmd). When enabled, panning
-affects only the focused image and stores an offset relative to synchronized
-position. When disabled, all images pan together but respect their individual
-offsets. Enables alignment of differently-framed photos for comparison.
-
-Already implemented: Shift+drag enables individual panning mode, storing offsets
-in individual_pan_offset relative to synchronized pan_offset. Both offsets are
-preserved when comparison set changes (commit 1377b34).
-
-## [COMPLETED] Write filtering and deletion tests
-
-Create tests for filter buttons hiding/showing thumbnails correctly, marked
-photos hiding when filter toggled, close event showing confirmation when
-deletes marked, and actual file deletion on confirmation. Validates Phase 5
-completion.
-
-Already implemented: Filtering tests exist in test_main_window.py (8 tests).
-Deletion tests added in commit 9a4d067 via test_main_window_close.py (12 tests).
-All required test coverage is complete.
-
 ## Implement thumbnail zoom slider
 
 Add functional QSlider to ThumbnailStrip control bar (horizontal, range
