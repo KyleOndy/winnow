@@ -1,11 +1,5 @@
 # Tasks
 
-## Test edge cases
-
-Write and run tests for edge cases: empty directory, directory with 1 photo,
-directory with 1000 photos (acceptable degradation), very large photos (>50MB),
-and mixed orientations in comparison mode.
-
 ## Implement error handling
 
 Add proper error handling for: corrupt JPEG files, files deleted while app

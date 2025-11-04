@@ -54,8 +54,10 @@ def generate_test_images(output_dir: Path | None = None) -> Path:
 
         try:
             # Try to load a TrueType font (may not be available in all environments)
-            font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", font_size)
-        except (OSError, IOError):
+            font = ImageFont.truetype(
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", font_size
+            )
+        except OSError:
             # Fall back to default font
             font = ImageFont.load_default()
 

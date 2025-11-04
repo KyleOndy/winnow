@@ -3,11 +3,12 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QSize
+from PySide6.QtCore import QSize
 from PySide6.QtWidgets import QApplication
 
 from winnow.core.session import Session
 from winnow.ui.image_widget import ImageWidget
+
 
 def main():
     """Test pan offset behavior with different viewport sizes."""
@@ -35,7 +36,7 @@ def main():
     widget1.set_pan(200, 100, emit_signal=False)
     widget1.update_display()
 
-    print(f"Widget 1 (600×400):")
+    print("Widget 1 (600×400):")
     print(f"  Original pixmap size: {widget1.original_pixmap.size()}")
     print(f"  Zoom level: {widget1.zoom_level}")
     if widget1.scaled_pixmap_cache:
@@ -48,7 +49,7 @@ def main():
     widget2.set_pan(200, 100, emit_signal=False)
     widget2.update_display()
 
-    print(f"\nWidget 2 (400×400):")
+    print("\nWidget 2 (400×400):")
     print(f"  Original pixmap size: {widget2.original_pixmap.size()}")
     print(f"  Zoom level: {widget2.zoom_level}")
     if widget2.scaled_pixmap_cache:
@@ -67,6 +68,7 @@ def main():
             print("  → Pan offset might be viewport-relative")
 
     app.quit()
+
 
 if __name__ == "__main__":
     main()

@@ -7,19 +7,18 @@ This module verifies the visual consistency of the UI including:
 - Layout with different aspect ratios (portrait, landscape, square, mixed)
 """
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize
 
 # Add tests directory to path for fixtures import
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from fixtures.aspect_ratio_images import generate_test_images
 
 from winnow.core.session import PhotoStatus
-from winnow.ui.main_window import MainWindow
-from winnow.ui.thumbnail_strip import ThumbnailStrip, ThumbnailWidget
+from winnow.ui.thumbnail_strip import ThumbnailStrip
 from winnow.ui.viewing_area import ViewingArea
 
 
@@ -129,7 +128,6 @@ class TestSpacingAndMargins:
         qtbot.addWidget(strip)
 
         # Check control bar margins (should be 10, 5, 10, 5)
-        control_bar = strip.findChild(type(strip), "")  # First widget is control bar
         # Note: Control bar is created inline, check via main layout children
         main_layout = strip.layout()
         control_widget = main_layout.itemAt(0).widget()
@@ -301,9 +299,7 @@ class TestLayoutWithAspectRatios:
         pixmap = widget.image_label.pixmap()
 
         # Image should maintain aspect ratio (portrait is taller than wide)
-        assert pixmap.height() > pixmap.width(), (
-            "Portrait image should maintain tall aspect ratio"
-        )
+        assert pixmap.height() > pixmap.width(), "Portrait image should maintain tall aspect ratio"
 
 
 class TestWindowSizing:
