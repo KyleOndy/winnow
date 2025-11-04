@@ -406,9 +406,6 @@ def test_zoom_pan_preserved_4_to_5_photos(qapp, tmp_path):
     viewing_area.set_images(images[:4])
     assert len(viewing_area.image_widgets) == 4
 
-    # Get cell size for 4 images
-    cell_size_4 = viewing_area.calculate_uniform_cell_size(4)
-
     # Set custom zoom and pan on all widgets
     custom_zoom = 2.5
     custom_pan_x = 150
@@ -480,7 +477,6 @@ def test_zoom_pan_preserved_3_to_2_photos(qapp, portrait_image, landscape_image,
     # Start with 3 images (1x3 layout)
     viewing_area.set_images([portrait_image, landscape_image, square_image])
     assert len(viewing_area.image_widgets) == 3
-    cell_size_3 = viewing_area.calculate_uniform_cell_size(3)
 
     # Set custom zoom and pan
     custom_zoom = 3.0
@@ -586,3 +582,95 @@ def test_default_zoom_pan_when_no_previous_state(qapp, portrait_image):
     assert widget.zoom_level == 1.0
     assert widget.pan_offset.x() == 0
     assert widget.pan_offset.y() == 0
+
+
+def test_individual_pan_offset_preserved_when_adding_image(
+    qapp, portrait_image, landscape_image, square_image
+):
+    """Test that individual_pan_offset is preserved when adding images to comparison.
+
+    This tests the scenario where a user has used Shift+drag to pan individual
+    images differently, then adds another image to the comparison set. Both
+    the synchronized pan_offset and the individual_pan_offset should be preserved.
+    """
+    from PySide6.QtCore import QPoint
+
+    session = Session(
+        directory=portrait_image.parent, images=[portrait_image, landscape_image, square_image]
+    )
+    viewing_area = ViewingArea(session)
+    viewing_area.resize(1200, 800)
+
+    # Start with 2 images in comparison mode
+    viewing_area.set_images([portrait_image, landscape_image])
+    assert len(viewing_area.image_widgets) == 2
+
+    # Set synchronized pan (simulating normal pan/drag)
+    synchronized_pan_x = 100
+    synchronized_pan_y = 75
+    for widget in viewing_area.image_widgets:
+        widget.set_pan(synchronized_pan_x, synchronized_pan_y, emit_signal=False)
+
+    # Set individual pan offset (simulating Shift+drag on first widget)
+    individual_pan_x = 50
+    individual_pan_y = 30
+    viewing_area.image_widgets[0].individual_pan_offset = QPoint(individual_pan_x, individual_pan_y)
+
+    # Add 3rd image to comparison
+    viewing_area.set_images([portrait_image, landscape_image, square_image])
+    assert len(viewing_area.image_widgets) == 3
+
+    # All widgets should preserve the synchronized pan_offset
+    for widget in viewing_area.image_widgets:
+        assert widget.pan_offset.x() == synchronized_pan_x
+        assert widget.pan_offset.y() == synchronized_pan_y
+
+    # All widgets should preserve the individual_pan_offset
+    for widget in viewing_area.image_widgets:
+        assert widget.individual_pan_offset.x() == individual_pan_x
+        assert widget.individual_pan_offset.y() == individual_pan_y
+
+
+def test_individual_pan_offset_preserved_when_removing_image(
+    qapp, portrait_image, landscape_image, square_image
+):
+    """Test that individual_pan_offset is preserved when removing images from comparison.
+
+    This ensures that when reducing the comparison set, both pan offsets are maintained.
+    """
+    from PySide6.QtCore import QPoint
+
+    session = Session(
+        directory=portrait_image.parent, images=[portrait_image, landscape_image, square_image]
+    )
+    viewing_area = ViewingArea(session)
+    viewing_area.resize(1200, 800)
+
+    # Start with 3 images in comparison mode
+    viewing_area.set_images([portrait_image, landscape_image, square_image])
+    assert len(viewing_area.image_widgets) == 3
+
+    # Set synchronized pan
+    synchronized_pan_x = 150
+    synchronized_pan_y = 125
+    for widget in viewing_area.image_widgets:
+        widget.set_pan(synchronized_pan_x, synchronized_pan_y, emit_signal=False)
+
+    # Set individual pan offset
+    individual_pan_x = 75
+    individual_pan_y = 50
+    viewing_area.image_widgets[0].individual_pan_offset = QPoint(individual_pan_x, individual_pan_y)
+
+    # Remove one image (back to 2 images)
+    viewing_area.set_images([portrait_image, landscape_image])
+    assert len(viewing_area.image_widgets) == 2
+
+    # Both widgets should preserve the synchronized pan_offset
+    for widget in viewing_area.image_widgets:
+        assert widget.pan_offset.x() == synchronized_pan_x
+        assert widget.pan_offset.y() == synchronized_pan_y
+
+    # Both widgets should preserve the individual_pan_offset
+    for widget in viewing_area.image_widgets:
+        assert widget.individual_pan_offset.x() == individual_pan_x
+        assert widget.individual_pan_offset.y() == individual_pan_y

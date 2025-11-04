@@ -6,7 +6,7 @@ Currently a placeholder, will be extended to show single photos and comparison g
 
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QPoint, QSize, Qt, Signal
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QWidget
 
 from winnow.core.session import Session
@@ -513,11 +513,13 @@ class ViewingArea(QWidget):
         # Pan offset is in original-image coordinates, so no cell size tracking needed
         saved_zoom_level = None
         saved_pan_offset = None
+        saved_individual_pan_offset = None
         if self.image_widgets:
             # Get zoom/pan from first widget to apply to all new widgets
             first_widget = self.image_widgets[0]
             saved_zoom_level = first_widget.zoom_level
             saved_pan_offset = first_widget.pan_offset
+            saved_individual_pan_offset = first_widget.individual_pan_offset
 
         # Clear any existing widgets
         self.clear_widgets()
@@ -557,6 +559,10 @@ class ViewingArea(QWidget):
             if saved_zoom_level is not None and saved_pan_offset is not None:
                 widget.set_zoom(saved_zoom_level, emit_signal=False)
                 widget.set_pan(saved_pan_offset.x(), saved_pan_offset.y(), emit_signal=False)
+                if saved_individual_pan_offset is not None:
+                    widget.individual_pan_offset = QPoint(
+                        saved_individual_pan_offset.x(), saved_individual_pan_offset.y()
+                    )
 
             # Show zoom controls for single image
             self.zoom_overlay.show()
@@ -606,6 +612,10 @@ class ViewingArea(QWidget):
                 if saved_zoom_level is not None and saved_pan_offset is not None:
                     widget.set_zoom(saved_zoom_level, emit_signal=False)
                     widget.set_pan(saved_pan_offset.x(), saved_pan_offset.y(), emit_signal=False)
+                    if saved_individual_pan_offset is not None:
+                        widget.individual_pan_offset = QPoint(
+                            saved_individual_pan_offset.x(), saved_individual_pan_offset.y()
+                        )
 
             # Show zoom controls for comparison mode
             self.zoom_overlay.show()
