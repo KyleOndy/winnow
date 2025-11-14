@@ -674,3 +674,281 @@ def test_individual_pan_offset_preserved_when_removing_image(
     for widget in viewing_area.image_widgets:
         assert widget.individual_pan_offset.x() == individual_pan_x
         assert widget.individual_pan_offset.y() == individual_pan_y
+
+
+# Center Point Preservation Tests
+
+
+def calculate_center_point_in_original_coords(widget: ImageWidget) -> tuple[float, float]:
+    """Calculate what point in the original image is at the center of the viewport.
+
+    The center point in original image coordinates is determined by:
+    - center_x = original_width / 2 - pan_offset_x
+    - center_y = original_height / 2 - pan_offset_y
+
+    This calculation is independent of viewport/cell size, which is why the center
+    point is preserved when the grid is resized.
+
+    Args:
+        widget: The ImageWidget to analyze.
+
+    Returns:
+        Tuple of (center_x, center_y) in original image pixel coordinates.
+    """
+    original_size = widget.original_pixmap.size()
+    center_x = original_size.width() / 2.0 - widget.pan_offset.x()
+    center_y = original_size.height() / 2.0 - widget.pan_offset.y()
+    return (center_x, center_y)
+
+
+def test_center_point_preserved_when_adding_fifth_image(qapp, tmp_path):
+    """Test that the visual center point is preserved when grid changes from 2x2 to 2x3.
+
+    This explicitly verifies the scenario: when adding a 5th photo to a 4-photo
+    comparison, the same point in the original image remains centered even though
+    the cell size changes from 600x400 to 400x400.
+    """
+    from PIL import Image
+
+    # Create 5 test images (800x600 each)
+    images = []
+    for i in range(5):
+        path = tmp_path / f"img{i}.jpg"
+        img = Image.new("RGB", (800, 600), color="blue")
+        img.save(path)
+        images.append(path)
+
+    session = Session(directory=tmp_path, images=images)
+    viewing_area = ViewingArea(session)
+    viewing_area.resize(1200, 800)  # Known size: 4 images = 600x400 cells, 5 images = 400x400
+
+    # Start with 4 images in 2x2 grid (each cell is 600x400)
+    viewing_area.set_images(images[:4])
+
+    # Zoom in and pan to focus on a specific region
+    zoom_level = 2.5
+    pan_x = 150  # Pan 150 pixels right in original image coords
+    pan_y = 100  # Pan 100 pixels down in original image coords
+
+    for widget in viewing_area.image_widgets:
+        widget.set_zoom(zoom_level, emit_signal=False)
+        widget.set_pan(pan_x, pan_y, emit_signal=False)
+
+    # Calculate what point is centered before grid resize
+    center_before = calculate_center_point_in_original_coords(viewing_area.image_widgets[0])
+
+    # The centered point should be:
+    # center_x = 800/2 - 150 = 250 (original image pixel x)
+    # center_y = 600/2 - 100 = 200 (original image pixel y)
+    assert center_before == (250.0, 200.0)
+
+    # Add 5th image - grid changes to 2x3, cells become 400x400
+    viewing_area.set_images(images)
+
+    # Calculate what point is centered after grid resize
+    center_after = calculate_center_point_in_original_coords(viewing_area.image_widgets[0])
+
+    # The centered point should be EXACTLY the same
+    assert center_after == center_before
+    assert center_after == (250.0, 200.0)
+
+    # Verify this holds for all widgets
+    for widget in viewing_area.image_widgets:
+        assert calculate_center_point_in_original_coords(widget) == (250.0, 200.0)
+
+
+def test_center_point_preserved_when_removing_third_image(qapp, tmp_path):
+    """Test that center point is preserved when reducing from 3 images to 2.
+
+    Grid changes from 1x3 to 1x2, which changes cell width. The same point
+    in the original image should remain centered.
+    """
+    from PIL import Image
+
+    # Create 3 test images of same size
+    images = []
+    for i in range(3):
+        path = tmp_path / f"img{i}.jpg"
+        img = Image.new("RGB", (600, 400), color="blue")
+        img.save(path)
+        images.append(path)
+
+    session = Session(directory=tmp_path, images=images)
+    viewing_area = ViewingArea(session)
+    viewing_area.resize(1200, 800)  # 3 images = 400x800 cells, 2 images = 600x800
+
+    # Start with 3 images in 1x3 layout
+    viewing_area.set_images(images)
+
+    # Set zoom and pan
+    zoom_level = 1.8
+    pan_x = 75
+    pan_y = 125
+
+    for widget in viewing_area.image_widgets:
+        widget.set_zoom(zoom_level, emit_signal=False)
+        widget.set_pan(pan_x, pan_y, emit_signal=False)
+
+    # Calculate center point before resize
+    center_before = calculate_center_point_in_original_coords(viewing_area.image_widgets[0])
+
+    # Expected: center_x = 600/2 - 75 = 225, center_y = 400/2 - 125 = 75
+    assert center_before == (225.0, 75.0)
+
+    # Remove one image (grid changes to 1x2, cell width increases)
+    viewing_area.set_images(images[:2])
+
+    # Calculate center point after resize
+    center_after = calculate_center_point_in_original_coords(viewing_area.image_widgets[0])
+
+    # Center point should be preserved
+    assert center_after == center_before
+    assert center_after == (225.0, 75.0)
+
+    # Verify both widgets show the same center point
+    for widget in viewing_area.image_widgets:
+        assert calculate_center_point_in_original_coords(widget) == (225.0, 75.0)
+
+
+def test_center_point_preserved_single_to_comparison(qapp, tmp_path):
+    """Test that center point is preserved when going from single image to comparison.
+
+    Cell size changes from full viewport (1200x800) to half width (600x800).
+    """
+    from PIL import Image
+
+    # Create 2 test images of same size
+    images = []
+    for i in range(2):
+        path = tmp_path / f"img{i}.jpg"
+        img = Image.new("RGB", (1000, 800), color="green")
+        img.save(path)
+        images.append(path)
+
+    session = Session(directory=tmp_path, images=images)
+    viewing_area = ViewingArea(session)
+    viewing_area.resize(1200, 800)
+
+    # Start with single image (full viewport)
+    viewing_area.set_images([images[0]])
+
+    # Zoom and pan to specific region
+    zoom_level = 3.0
+    pan_x = 200
+    pan_y = 150
+
+    widget = viewing_area.image_widgets[0]
+    widget.set_zoom(zoom_level, emit_signal=False)
+    widget.set_pan(pan_x, pan_y, emit_signal=False)
+
+    # Calculate center point
+    center_before = calculate_center_point_in_original_coords(widget)
+
+    # Expected: center_x = 1000/2 - 200 = 300, center_y = 800/2 - 150 = 250
+    assert center_before == (300.0, 250.0)
+
+    # Add second image (viewport splits in half)
+    viewing_area.set_images(images)
+
+    # Verify center point preserved in both widgets
+    for widget in viewing_area.image_widgets:
+        center_after = calculate_center_point_in_original_coords(widget)
+        assert center_after == center_before
+        assert center_after == (300.0, 250.0)
+
+
+def test_center_point_with_different_zoom_levels(qapp, tmp_path):
+    """Test center point preservation works correctly at various zoom levels.
+
+    Verifies that the calculation works at different zoom levels, not just one.
+    """
+    from PIL import Image
+
+    # Create test images
+    images = []
+    for i in range(5):
+        path = tmp_path / f"img{i}.jpg"
+        img = Image.new("RGB", (1000, 800), color="green")
+        img.save(path)
+        images.append(path)
+
+    session = Session(directory=tmp_path, images=images)
+    viewing_area = ViewingArea(session)
+    viewing_area.resize(1200, 800)
+
+    # Test at different zoom levels
+    test_zoom_levels = [1.5, 2.0, 3.0, 4.0]
+
+    for zoom_level in test_zoom_levels:
+        # Start with 4 images
+        viewing_area.set_images(images[:4])
+
+        # Set zoom and pan
+        pan_x = 100
+        pan_y = 80
+
+        for widget in viewing_area.image_widgets:
+            widget.set_zoom(zoom_level, emit_signal=False)
+            widget.set_pan(pan_x, pan_y, emit_signal=False)
+
+        # Calculate center at this zoom level
+        center_before = calculate_center_point_in_original_coords(viewing_area.image_widgets[0])
+
+        # Expected: center_x = 1000/2 - 100 = 400, center_y = 800/2 - 80 = 320
+        assert center_before == (400.0, 320.0)
+
+        # Change to 5 images (different grid)
+        viewing_area.set_images(images)
+
+        # Verify center preserved at this zoom level
+        for widget in viewing_area.image_widgets:
+            center_after = calculate_center_point_in_original_coords(widget)
+            assert center_after == center_before
+            assert center_after == (400.0, 320.0)
+
+
+def test_center_point_with_extreme_pan_offsets(qapp, tmp_path):
+    """Test center point preservation with large pan offsets.
+
+    Verifies the calculation works correctly even when panned far from center.
+    """
+    from PIL import Image
+
+    # Create large test images to allow extreme panning
+    images = []
+    for i in range(4):
+        path = tmp_path / f"img{i}.jpg"
+        img = Image.new("RGB", (4000, 3000), color="red")
+        img.save(path)
+        images.append(path)
+
+    session = Session(directory=tmp_path, images=images)
+    viewing_area = ViewingArea(session)
+    viewing_area.resize(1200, 800)
+
+    # Start with 2 images
+    viewing_area.set_images(images[:2])
+
+    # Extreme pan (far right and down in the image)
+    zoom_level = 2.0
+    pan_x = 800  # Panned far to the right
+    pan_y = 600  # Panned far down
+
+    for widget in viewing_area.image_widgets:
+        widget.set_zoom(zoom_level, emit_signal=False)
+        widget.set_pan(pan_x, pan_y, emit_signal=False)
+
+    # Calculate center
+    center_before = calculate_center_point_in_original_coords(viewing_area.image_widgets[0])
+
+    # Expected: center_x = 4000/2 - 800 = 1200, center_y = 3000/2 - 600 = 900
+    assert center_before == (1200.0, 900.0)
+
+    # Change to 4 images (different grid layout)
+    viewing_area.set_images(images)
+
+    # Verify center preserved with extreme offsets
+    for widget in viewing_area.image_widgets:
+        center_after = calculate_center_point_in_original_coords(widget)
+        assert center_after == center_before
+        assert center_after == (1200.0, 900.0)
